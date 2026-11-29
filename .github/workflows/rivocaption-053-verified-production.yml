@@ -38,7 +38,7 @@ jobs:
           (cd candidate-053 && sha256sum --check SHA256SUMS.txt)
           grep -Fx 'PACKAGE=com.rivocaption.editor' candidate-053/SOURCE-IDENTITY-053.txt
           grep -Fx 'VERSION_NAME=0.4.13' candidate-053/SOURCE-IDENTITY-053.txt
-          grep -Fx 'VERSION_CODE=21' candidate-053/SOURCE-IDENTITY-053.txt
+          grep -Fx 'VERSION_CODE=27' candidate-053/SOURCE-IDENTITY-053.txt
           grep -Fx 'SOURCE_BUILD_COMMIT=92f42add8690eeecdf9ebc55e97b176c934b383a' candidate-053/SOURCE-IDENTITY-053.txt
           grep -Eq '^UNSIGNED_AAB_SHA256=[0-9a-f]{64}$' candidate-053/SOURCE-IDENTITY-053.txt
           grep -Fx 'LOCAL_UNIT_TESTS=66' candidate-053/SOURCE-IDENTITY-053.txt
@@ -73,7 +73,7 @@ jobs:
               if any(r['status']!='completed' or len(r['codes'])!=1 for r in prod):
                   raise RuntimeError('Existing production draft, staged or multi-version release; refuse to replace')
               if any(int(v)>27 for r in current for v in r['codes']) or any(int(v)>27 for v in bundles):
-                  raise RuntimeError('Play already has a newer code than 21; refuse stale publish')
+                  raise RuntimeError('Play already has a newer code than 27; refuse stale publish')
               if any('27' in r['codes'] and r['track']!='production' for r in current):
                   raise RuntimeError('Code27 already in a non-production track; avoid duplicate')
               if any('27' in r['codes'] for r in prod):
