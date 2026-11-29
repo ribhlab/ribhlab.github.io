@@ -1,0 +1,201 @@
+name: RivoCaption 0.4.13 code27 — verified Google Play Production publisher
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.rivocaption.editor
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Prepare existing native RibhLab publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt
+          python -m py_compile tools/play-publisher/publish.py
+      - name: Download and verify exact signed code27 candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p candidate-053
+          gh release download rivocaption-v0.4.13-code27-original-key-signed \
+            --repo univcours/ribhlab --dir candidate-053
+          test -s candidate-053/RivoCaption-0.4.13-ORIGINAL-KEY-SIGNED.aab
+          (cd candidate-053 && sha256sum --check SHA256SUMS.txt)
+          grep -Fx 'PACKAGE=com.rivocaption.editor' candidate-053/SOURCE-IDENTITY-053.txt
+          grep -Fx 'VERSION_NAME=0.4.13' candidate-053/SOURCE-IDENTITY-053.txt
+          grep -Fx 'VERSION_CODE=21' candidate-053/SOURCE-IDENTITY-053.txt
+          grep -Fx 'SOURCE_BUILD_COMMIT=92f42add8690eeecdf9ebc55e97b176c934b383a' candidate-053/SOURCE-IDENTITY-053.txt
+          grep -Eq '^UNSIGNED_AAB_SHA256=[0-9a-f]{64}
+          jarsigner -verify candidate-053/RivoCaption-0.4.13-ORIGINAL-KEY-SIGNED.aab > "$RUNNER_TEMP/code27verify.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/code27verify.txt"
+          keytool -printcert -jarfile candidate-053/RivoCaption-0.4.13-ORIGINAL-KEY-SIGNED.aab | \
+            grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+      - name: Preflight existing production and registered version codes
+        shell: bash
+        id: preflight
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,os,sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.rivocaption.editor'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              params=dict(packageName=pkg,editId=eid)
+              tracks=edits.tracks().list(**params).execute().get('tracks',[])
+              current=[dict(track=t.get('track'),status=r.get('status'),codes=[str(v) for v in r.get('versionCodes',[])])
+                       for t in tracks for r in t.get('releases',[])]
+              bundles=[str(b.get('versionCode')) for b in edits.bundles().list(**params).execute().get('bundles',[])]
+              print('RIVOCAPTION_CODE27_PREFLIGHT_TRACKS='+json.dumps(current))
+              print('RIVOCAPTION_CODE27_PREFLIGHT_BUNDLES='+json.dumps(bundles))
+              prod=[r for r in current if r['track']=='production']
+              if any(r['status']!='completed' or len(r['codes'])!=1 for r in prod):
+                  raise RuntimeError('Existing production draft, staged or multi-version release; refuse to replace')
+              if any(int(v)>27 for r in current for v in r['codes']) or any(int(v)>27 for v in bundles):
+                  raise RuntimeError('Play already has a newer code than 21; refuse stale publish')
+              if any('27' in r['codes'] and r['track']!='production' for r in current):
+                  raise RuntimeError('Code21 already in a non-production track; avoid duplicate')
+              if any('27' in r['codes'] for r in prod):
+                  print('RIVOCAPTION_CODE27_ALREADY_PRODUCTION=TRUE')
+                  skip='true'
+              else:
+                  if '27' in bundles:
+                      raise RuntimeError('Code21 already registered in Play library; do not reupload the same versionCode')
+                  skip='false'
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('skip_publish='+skip+'\n')
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+      - name: Publish original-key verified code27 through existing native publisher
+        if: steps.preflight.outputs.skip_publish != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/publish.py \
+            --aab candidate-053/RivoCaption-0.4.13-ORIGINAL-KEY-SIGNED.aab \
+            --package com.rivocaption.editor \
+            --track production --status completed \
+            --name 'RivoCaption 0.4.13 (27)' \
+            --notes 'Added small launcher icon beside RivoCaption Studio, English-first UI and 14 interface languages including Modern Standard Arabic. Includes editable caption styles, Whisper progress controls and Google Play in-app updates. Preserved Ultra and live AdMob ads.' \
+            --language en-US --confirm-production PUBLISH
+      - name: Verify final committed Play Production state
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.rivocaption.editor'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              r=edits.tracks().get(packageName=pkg,editId=eid,track='production').execute()
+              releases=r.get('releases',[])
+              print('RIVOCAPTION_CODE27_PLAY_PRODUCTION_API='+json.dumps(releases))
+              assert any(x.get('status')=='completed' and '27' in [str(v) for v in x.get('versionCodes',[])] for x in releases), 'Code21 absent from completed production track'
+              print('RIVOCAPTION_CODE27_LISTED_ON_PRODUCTION=TRUE')
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+          echo 'Production API lists code27 completed. Google Play storefront rollout / user availability remain separate.' >> "$GITHUB_STEP_SUMMARY"
+ candidate-053/SOURCE-IDENTITY-053.txt
+          grep -Fx 'LOCAL_UNIT_TESTS=66' candidate-053/SOURCE-IDENTITY-053.txt
+          grep -Fx 'STRICT_UI_LANGUAGES=14' candidate-053/SOURCE-IDENTITY-053.txt
+          grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' candidate-053/SOURCE-IDENTITY-053.txt
+          jarsigner -verify candidate-053/RivoCaption-0.4.13-ORIGINAL-KEY-SIGNED.aab > "$RUNNER_TEMP/code27verify.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/code27verify.txt"
+          keytool -printcert -jarfile candidate-053/RivoCaption-0.4.13-ORIGINAL-KEY-SIGNED.aab | \
+            grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+      - name: Preflight existing production and registered version codes
+        shell: bash
+        id: preflight
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,os,sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.rivocaption.editor'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              params=dict(packageName=pkg,editId=eid)
+              tracks=edits.tracks().list(**params).execute().get('tracks',[])
+              current=[dict(track=t.get('track'),status=r.get('status'),codes=[str(v) for v in r.get('versionCodes',[])])
+                       for t in tracks for r in t.get('releases',[])]
+              bundles=[str(b.get('versionCode')) for b in edits.bundles().list(**params).execute().get('bundles',[])]
+              print('RIVOCAPTION_CODE27_PREFLIGHT_TRACKS='+json.dumps(current))
+              print('RIVOCAPTION_CODE27_PREFLIGHT_BUNDLES='+json.dumps(bundles))
+              prod=[r for r in current if r['track']=='production']
+              if any(r['status']!='completed' or len(r['codes'])!=1 for r in prod):
+                  raise RuntimeError('Existing production draft, staged or multi-version release; refuse to replace')
+              if any(int(v)>27 for r in current for v in r['codes']) or any(int(v)>27 for v in bundles):
+                  raise RuntimeError('Play already has a newer code than 21; refuse stale publish')
+              if any('27' in r['codes'] and r['track']!='production' for r in current):
+                  raise RuntimeError('Code21 already in a non-production track; avoid duplicate')
+              if any('27' in r['codes'] for r in prod):
+                  print('RIVOCAPTION_CODE27_ALREADY_PRODUCTION=TRUE')
+                  skip='true'
+              else:
+                  if '27' in bundles:
+                      raise RuntimeError('Code21 already registered in Play library; do not reupload the same versionCode')
+                  skip='false'
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('skip_publish='+skip+'\n')
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+      - name: Publish original-key verified code27 through existing native publisher
+        if: steps.preflight.outputs.skip_publish != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/publish.py \
+            --aab candidate-053/RivoCaption-0.4.13-ORIGINAL-KEY-SIGNED.aab \
+            --package com.rivocaption.editor \
+            --track production --status completed \
+            --name 'RivoCaption 0.4.13 (27)' \
+            --notes 'Added small launcher icon beside RivoCaption Studio, English-first UI and 14 interface languages including Modern Standard Arabic. Includes editable caption styles, Whisper progress controls and Google Play in-app updates. Preserved Ultra and live AdMob ads.' \
+            --language en-US --confirm-production PUBLISH
+      - name: Verify final committed Play Production state
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.rivocaption.editor'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              r=edits.tracks().get(packageName=pkg,editId=eid,track='production').execute()
+              releases=r.get('releases',[])
+              print('RIVOCAPTION_CODE27_PLAY_PRODUCTION_API='+json.dumps(releases))
+              assert any(x.get('status')=='completed' and '27' in [str(v) for v in x.get('versionCodes',[])] for x in releases), 'Code21 absent from completed production track'
+              print('RIVOCAPTION_CODE27_LISTED_ON_PRODUCTION=TRUE')
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+          echo 'Production API lists code27 completed. Google Play storefront rollout / user availability remain separate.' >> "$GITHUB_STEP_SUMMARY"
