@@ -72,13 +72,13 @@ jobs:
               if any(int(v)>27 for r in current for v in r['codes']) or any(int(v)>27 for v in bundles):
                   raise RuntimeError('Play already has a newer code than 21; refuse stale publish')
               if any('27' in r['codes'] and r['track']!='production' for r in current):
-                  raise RuntimeError('Code21 already in a non-production track; avoid duplicate')
+                  raise RuntimeError('Code27 already in a non-production track; avoid duplicate')
               if any('27' in r['codes'] for r in prod):
                   print('RIVOCAPTION_CODE27_ALREADY_PRODUCTION=TRUE')
                   skip='true'
               else:
                   if '27' in bundles:
-                      raise RuntimeError('Code21 already registered in Play library; do not reupload the same versionCode')
+                      raise RuntimeError('Code27 already registered in Play library; do not reupload the same versionCode')
                   skip='false'
               with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('skip_publish='+skip+'\n')
           finally:
@@ -112,7 +112,7 @@ jobs:
               r=edits.tracks().get(packageName=pkg,editId=eid,track='production').execute()
               releases=r.get('releases',[])
               print('RIVOCAPTION_CODE27_PLAY_PRODUCTION_API='+json.dumps(releases))
-              assert any(x.get('status')=='completed' and '27' in [str(v) for v in x.get('versionCodes',[])] for x in releases), 'Code21 absent from completed production track'
+              assert any(x.get('status')=='completed' and '27' in [str(v) for v in x.get('versionCodes',[])] for x in releases), 'Code27 absent from completed production track'
               print('RIVOCAPTION_CODE27_LISTED_ON_PRODUCTION=TRUE')
           finally:
               edits.delete(packageName=pkg,editId=eid).execute()
@@ -153,13 +153,13 @@ jobs:
               if any(int(v)>27 for r in current for v in r['codes']) or any(int(v)>27 for v in bundles):
                   raise RuntimeError('Play already has a newer code than 21; refuse stale publish')
               if any('27' in r['codes'] and r['track']!='production' for r in current):
-                  raise RuntimeError('Code21 already in a non-production track; avoid duplicate')
+                  raise RuntimeError('Code27 already in a non-production track; avoid duplicate')
               if any('27' in r['codes'] for r in prod):
                   print('RIVOCAPTION_CODE27_ALREADY_PRODUCTION=TRUE')
                   skip='true'
               else:
                   if '27' in bundles:
-                      raise RuntimeError('Code21 already registered in Play library; do not reupload the same versionCode')
+                      raise RuntimeError('Code27 already registered in Play library; do not reupload the same versionCode')
                   skip='false'
               with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('skip_publish='+skip+'\n')
           finally:
@@ -193,7 +193,7 @@ jobs:
               r=edits.tracks().get(packageName=pkg,editId=eid,track='production').execute()
               releases=r.get('releases',[])
               print('RIVOCAPTION_CODE27_PLAY_PRODUCTION_API='+json.dumps(releases))
-              assert any(x.get('status')=='completed' and '27' in [str(v) for v in x.get('versionCodes',[])] for x in releases), 'Code21 absent from completed production track'
+              assert any(x.get('status')=='completed' and '27' in [str(v) for v in x.get('versionCodes',[])] for x in releases), 'Code27 absent from completed production track'
               print('RIVOCAPTION_CODE27_LISTED_ON_PRODUCTION=TRUE')
           finally:
               edits.delete(packageName=pkg,editId=eid).execute()
