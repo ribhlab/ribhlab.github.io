@@ -65,9 +65,20 @@ jobs:
           ram-size: 3072M
           disk-size: 2048M
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 2048 -no-metrics
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -partition-size 2048 -no-metrics
           disable-animations: true
           script: python tools/play-publisher/rivocaption_058_quality_native_screenshots.py --source /tmp/rc058-real --apk /tmp/rc058-signed/RivoCaption-0.4.14-ORIGINAL-KEY-SIGNED.apk
+      - name: Keep genuine raw screenshots and XML on success or failure for QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rivocaption-058-native-captures
+          path: |
+            /tmp/rc058-real/phone-*.png
+            /tmp/rc058-real/*.xml
+            /tmp/rc058-real/identity.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Strict screenshot and actual Android hierarchy audit
         run: |
           set -euo pipefail
