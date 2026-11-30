@@ -21,7 +21,7 @@ jobs:
       PACKAGE: com.ribhlab.rivotalk
       VERSION_CODE: '14'
       VERSION_NAME: 0.1.0-alpha14
-      RELEASE_TAG: rivotalk-alpha14-r8-fragment-signed
+      RELEASE_TAG: rivotalk-alpha14-r8-workdb-fixed-signed
       SIGNED_AAB: RivoTalk-0.1.0-alpha14-RivoScan-SIGNED.aab
       SIGNED_APK: RivoTalk-0.1.0-alpha14-RivoScan-SIGNED.apk
     steps:
@@ -221,4 +221,4 @@ jobs:
           print('RIVOTALK_ALPHA14_REVIEW_LIFECYCLE='+json.dumps(state,sort_keys=True),flush=True)
           PY
 
-# Re-run: capture persistent Android crash buffer on release app startup.
+# Signed optimized alpha14 rebuilt with the confirmed WorkDatabase R8 keep rule.
