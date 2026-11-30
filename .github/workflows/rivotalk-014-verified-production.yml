@@ -13,7 +13,7 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     environment: play-production
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       GH_TOKEN: ${{ github.token }}
       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
@@ -90,13 +90,31 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
-          import json,os
+          import json,os,time
           from googleapiclient.discovery import build
           from publish import get_credentials
           from audit_releases import audit
           package='com.ribhlab.rivotalk'
-          public=audit(package,tracks=('production',))['tracks']['production']
-          print('RIVOTALK_PRE_PUBLISH_REVIEW_STATE='+json.dumps(public,sort_keys=True),flush=True)
+          # Never cancel an already-submitted review to publish a newer build.
+          # Check the read-only lifecycle BEFORE creating an upload edit. Stop
+          # on a newer release or unavailable audit rather than overwrite it.
+          for attempt in range(21):
+              public=audit(package,tracks=('production',))['tracks']['production']
+              print('RIVOTALK_PRE_PUBLISH_REVIEW_STATE='+json.dumps(public,sort_keys=True),flush=True)
+              if public.get('result')!='OK':
+                  raise RuntimeError('Production review state unavailable; no edit started')
+              releases_now=public.get('releases',[])
+              if any(int(v)>14 for r in releases_now for v in r.get('versionCodes',[])):
+                  raise RuntimeError('Newer Production release exists; no edit started')
+              already_14=any('14' in list(map(str,r.get('versionCodes',[]))) for r in releases_now)
+              reviewing=[r for r in releases_now
+                         if r.get('lifecycle')=='RELEASE_LIFECYCLE_STATE_IN_REVIEW']
+              if already_14 or not reviewing:
+                  break
+              if attempt==20:
+                  raise RuntimeError('Previous Google Play review still active; no upload attempted')
+              print('RIVOTALK_WAITING_FOR_EXISTING_REVIEW='+str(attempt+1)+'/20',flush=True)
+              time.sleep(60)
           api=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
           eid=api.insert(packageName=package,body={}).execute()['id']
           kw=dict(packageName=package,editId=eid)
@@ -116,10 +134,10 @@ jobs:
               if any(int(v)>14 for v in bundles):
                   raise RuntimeError('A newer bundle is already registered on Play')
               if any('14' in r['codes'] and r['track']!='production' for r in releases):
-                  raise RuntimeError('Version 13 exists in a different track')
+                  raise RuntimeError('Version 14 exists in a different track')
               skip=any('14' in r['codes'] for r in prod)
               if '14' in bundles and not skip:
-                  raise RuntimeError('Version 13 already registered, do not duplicate-upload')
+                  raise RuntimeError('Version 14 already registered, do not duplicate-upload')
               if not skip and not any('13' in r['codes'] or '12' in r['codes'] for r in prod):
                   raise RuntimeError('Unexpected current Production versions')
               if public.get('result')!='OK':
@@ -213,7 +231,7 @@ jobs:
               releases=edits.tracks().get(**kw,track='production').execute().get('releases',[])
               print('RIVOTALK_ALPHA14_PRODUCTION_API='+json.dumps(releases,sort_keys=True),flush=True)
               assert any(r.get('status')=='completed' and '14' in [str(v) for v in r.get('versionCodes',[])]
-                         for r in releases),'Version 13 is not in Production track'
+                         for r in releases),'Version 14 is not in Production track'
               print('RIVOTALK_ALPHA14_PRODUCTION_API_CONFIRMED=TRUE',flush=True)
           finally:
               edits.delete(**kw).execute()
