@@ -1,0 +1,193 @@
+name: RivoTalk alpha13 — verified signed Production publisher
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivotalk-013-verified-production.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.ribhlab.rivotalk
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: play-production
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      PYTHONPATH: tools/play-publisher
+      PACKAGE: com.ribhlab.rivotalk
+      VERSION_CODE: '13'
+      VERSION_NAME: 0.1.0-alpha13
+      RELEASE_TAG: rivotalk-alpha13-help-signed
+      SIGNED_AAB: RivoTalk-0.1.0-alpha13-RivoScan-SIGNED.aab
+      SIGNED_APK: RivoTalk-0.1.0-alpha13-RivoScan-SIGNED.apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Prepare tested existing RibhLab Play Publisher
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m unittest discover tools/play-publisher -p 'test_*.py'
+          python -m py_compile tools/play-publisher/publish.py
+      - name: Fetch exact original-key signed alpha13 from original signing repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rivotalk-013
+          gh release download "$RELEASE_TAG" --repo univcours/ribhlab --dir /tmp/rivotalk-013
+          cd /tmp/rivotalk-013
+          sha256sum -c SHA256SUMS.txt
+          test -s "$SIGNED_AAB"
+          test -s "$SIGNED_APK"
+          jarsigner -verify "$SIGNED_AAB" > /tmp/rivotalk-013-jarsigner.txt 2>&1
+          grep -F 'jar verified' /tmp/rivotalk-013-jarsigner.txt
+          keytool -printcert -jarfile "$SIGNED_AAB" | grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          test -x "$TOOLS/aapt" && test -x "$TOOLS/apksigner"
+          "$TOOLS/apksigner" verify --print-certs "$SIGNED_APK" | grep -Fi 'e9b3e2779575ba08a91372fc3885eba01dd3e73e'
+          "$TOOLS/aapt" dump badging "$SIGNED_APK" | grep -F "name='com.ribhlab.rivotalk' versionCode='13' versionName='0.1.0-alpha13'"
+          echo "RIVOTALK_ALPHA13_SIGNED_ARTIFACTS_VALID=TRUE"
+      - name: Read current Google Play Production, all track codes and registered bundles
+        id: preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,os
+          from googleapiclient.discovery import build
+          from publish import get_credentials
+          from audit_releases import audit
+          package='com.ribhlab.rivotalk'
+          public=audit(package,tracks=('production',))['tracks']['production']
+          print('RIVOTALK_PRE_PUBLISH_REVIEW_STATE='+json.dumps(public,sort_keys=True),flush=True)
+          api=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=api.insert(packageName=package,body={}).execute()['id']
+          kw=dict(packageName=package,editId=eid)
+          try:
+              tracks=api.tracks().list(**kw).execute().get('tracks',[])
+              releases=[{'track':t.get('track'),'status':r.get('status'),
+                         'codes':[str(v) for v in r.get('versionCodes',[])]}
+                        for t in tracks for r in t.get('releases',[])]
+              bundles=[str(b['versionCode']) for b in api.bundles().list(**kw).execute().get('bundles',[])]
+              prod=[r for r in releases if r['track']=='production']
+              print('RIVOTALK_ALPHA13_PREFLIGHT_TRACKS='+json.dumps(releases,sort_keys=True),flush=True)
+              print('RIVOTALK_ALPHA13_PREFLIGHT_BUNDLES='+json.dumps(bundles),flush=True)
+              if not prod or any(r['status']!='completed' or len(r['codes'])!=1 for r in prod):
+                  raise RuntimeError('Unsafe Production draft, staged, halted or multi-code setup')
+              if any(int(v)>13 for r in releases for v in r['codes']):
+                  raise RuntimeError('A newer version is on a Play track')
+              if any(int(v)>13 for v in bundles):
+                  raise RuntimeError('A newer bundle is already registered on Play')
+              if any('13' in r['codes'] and r['track']!='production' for r in releases):
+                  raise RuntimeError('Version 13 exists in a different track')
+              skip=any('13' in r['codes'] for r in prod)
+              if '13' in bundles and not skip:
+                  raise RuntimeError('Version 13 already registered, do not duplicate-upload')
+              if not skip and not any('12' in r['codes'] or '8' in r['codes'] for r in prod):
+                  raise RuntimeError('Unexpected current Production versions')
+              if public.get('result')!='OK':
+                  raise RuntimeError('Read-only production review state unavailable; refuse destructive update')
+              in_review=[r for r in public.get('releases',[])
+                         if r.get('lifecycle')=='RELEASE_LIFECYCLE_STATE_IN_REVIEW']
+              if in_review:
+                  print('RIVOTALK_ONGOING_REVIEW_PROTECTED_WITH_ERROR_IF_IN_REVIEW='+json.dumps(in_review),flush=True)
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+                  f.write('skip_publish='+('true' if skip else 'false')+'\n')
+          finally:
+              api.delete(**kw).execute()
+          PY
+      - name: Upload signed alpha13 and request Production release without cancelling in-review changes
+        if: steps.preflight.outputs.skip_publish != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -u - <<'PY'
+          import json
+          import sys
+          import httplib2
+          from google_auth_httplib2 import AuthorizedHttp
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaFileUpload
+          from publish import get_credentials,build_parser,validate,build_releases,get_target_track
+          args=build_parser().parse_args([
+              '--aab','/tmp/rivotalk-013/RivoTalk-0.1.0-alpha13-RivoScan-SIGNED.aab',
+              '--package','com.ribhlab.rivotalk','--track','production','--status','completed',
+              '--name','RivoTalk 0.1.0-alpha13',
+              '--notes','Added an in-app offline Help guide in English, French and Arabic. Step-by-step pairing, group creation, push-to-talk, audio outputs and connectivity troubleshooting. Bluetooth, Wi-Fi Direct and existing store artwork remain unchanged.',
+              '--language','en-US','--confirm-production','PUBLISH'])
+          aab=validate(args)
+          transport=httplib2.Http(timeout=300)
+          transport.redirect_codes=transport.redirect_codes-{308}
+          api=build('androidpublisher','v3',
+              http=AuthorizedHttp(get_credentials(),http=transport),
+              cache_discovery=False).edits()
+          eid=api.insert(packageName=args.package,body={}).execute()['id']
+          kw=dict(packageName=args.package,editId=eid)
+          committed=False
+          try:
+              track,existing=get_target_track(api,args.package,eid,args.track)
+              if track!='production' or not existing:
+                  raise RuntimeError('Unexpected Production track; no changes made')
+              if any(r.get('status')!='completed' or len(r.get('versionCodes',[]))!=1 for r in existing):
+                  raise RuntimeError('Unexpected Production release; no changes made')
+              if any('13' in [str(x) for x in r.get('versionCodes',[])] for r in existing):
+                  raise RuntimeError('Code 13 is already on Production; do not reupload')
+              media=MediaFileUpload(str(aab),mimetype='application/octet-stream',
+                                    resumable=True,chunksize=8*1024*1024)
+              request=api.bundles().upload(**kw,media_body=media)
+              answer=None
+              while answer is None:
+                  progress,answer=request.next_chunk(num_retries=4)
+                  if progress is not None:
+                      print('RIVOTALK_ALPHA13_UPLOAD_PERCENT='+str(round(progress.progress()*100)),flush=True)
+              assert str(answer.get('versionCode'))=='13','Wrong Play AAB version code'
+              print('RIVOTALK_ALPHA13_AAB_ACCEPTED_BY_PLAY=TRUE',flush=True)
+              new_release=build_releases(args,'13',existing)
+              api.tracks().update(**kw,track='production',
+                  body={'track':'production','releases':new_release}).execute()
+              api.validate(**kw).execute()
+              response=api.commit(**kw,changesNotSentForReview=False,
+                  changesInReviewBehavior='ERROR_IF_IN_REVIEW').execute()
+              committed=True
+              print('RIVOTALK_ALPHA13_PRODUCTION_COMMITTED='+json.dumps({
+                 'package':args.package,'versionCode':13,'track':'production',
+                 'status':'completed','reviewCancellation':False,
+                 'changesNotSentForReview':False,'newStoreImages':False,
+                 'editId':response.get('id')},sort_keys=True),flush=True)
+          finally:
+              if not committed:
+                  try:api.delete(**kw).execute()
+                  except Exception:print('RIVOTALK_UNCOMMITTED_EDIT_CLEANUP_WARNING',flush=True)
+          PY
+      - name: Verify Production accepted alpha13 and inspect review lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from googleapiclient.discovery import build
+          from publish import get_credentials
+          from audit_releases import audit
+          pkg='com.ribhlab.rivotalk'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          kw=dict(packageName=pkg,editId=eid)
+          try:
+              releases=edits.tracks().get(**kw,track='production').execute().get('releases',[])
+              print('RIVOTALK_ALPHA13_PRODUCTION_API='+json.dumps(releases,sort_keys=True),flush=True)
+              assert any(r.get('status')=='completed' and '13' in [str(v) for v in r.get('versionCodes',[])]
+                         for r in releases),'Version 13 is not in Production track'
+              print('RIVOTALK_ALPHA13_PRODUCTION_API_CONFIRMED=TRUE',flush=True)
+          finally:
+              edits.delete(**kw).execute()
+          state=audit(pkg,tracks=('production',))['tracks']['production']
+          print('RIVOTALK_ALPHA13_REVIEW_LIFECYCLE='+json.dumps(state,sort_keys=True),flush=True)
+          PY
