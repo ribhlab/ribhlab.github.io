@@ -10,7 +10,7 @@ permissions:
   contents: write
 concurrency:
   group: google-play-com.rivocaption.editor
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   capture-audit-publish:
     runs-on: ubuntu-24.04
