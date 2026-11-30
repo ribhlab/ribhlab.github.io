@@ -154,10 +154,10 @@ def verify(out:Path):
     identity=json.loads((out/"identity.json").read_text(encoding="utf-8"))
     if identity.get("package") != PKG or identity.get("versionCode") != CODE:
         raise RuntimeError("Wrong source identity")
-    for n in NAMES:
     for screen in ("home.xml", "settings.xml", "audio-routing.xml", "privacy.xml", "diagnostics.xml"):
         if not (out/screen).exists():
             raise RuntimeError("Native UI hierarchy missing: " + screen)
+    for n in NAMES:
         if verify_png(out/n) != identity["sha256"].get(n):
             raise RuntimeError("Image hash changed after native capture")
     if len(set(identity["sha256"].values())) != len(NAMES):
