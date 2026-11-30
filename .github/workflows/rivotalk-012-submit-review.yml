@@ -1,0 +1,82 @@
+name: RivoTalk alpha12 - submit existing Production update for review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivotalk-012-submit-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.ribhlab.rivotalk
+  cancel-in-progress: false
+jobs:
+  submit-review:
+    runs-on: ubuntu-latest
+    environment: play-production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Prepare official Android Publisher client
+        run: python -m pip install -r tools/play-publisher/requirements.txt
+      - name: Send ONLY already committed RivoTalk alpha12 for review
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          PYTHONPATH: tools/play-publisher
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python - <<'PY'
+          import json
+          from googleapiclient.discovery import build
+          from publish import get_credentials
+          from audit_releases import audit
+          pkg='com.ribhlab.rivotalk'
+          snapshot=audit(pkg,tracks=('production',))['tracks']['production']
+          assert snapshot['result']=='OK', 'Production release audit unavailable'
+          releases=snapshot['releases']
+          target=[r for r in releases if list(map(str,r['versionCodes']))==['12']]
+          assert len(target)==1, 'Exactly one existing code12 release required'
+          current=target[0]['lifecycle']
+          if current in ('RELEASE_LIFECYCLE_STATE_IN_REVIEW','RELEASE_LIFECYCLE_STATE_PUBLISHED'):
+              print('RIVOTALK_ALREADY_REVIEWED_OR_LIVE='+current)
+              raise SystemExit(0)
+          assert current=='RELEASE_LIFECYCLE_STATE_NOT_SENT_FOR_REVIEW', 'Current alpha12 is not waiting for review submission'
+          prior=[r for r in releases if list(map(str,r['versionCodes']))==['8']]
+          assert len(prior)==1 and prior[0]['lifecycle']=='RELEASE_LIFECYCLE_STATE_PUBLISHED', 'Unexpected prior Production state'
+          assert all(all(int(v) in (8,12) for v in r['versionCodes']) for r in releases), 'Unrecognized versions in Production'
+          print('RIVOTALK_CODE12_ONLY_REVIEW_PREFLIGHT=TRUE')
+          api=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=api.insert(packageName=pkg,body={}).execute()['id']
+          kw=dict(packageName=pkg,editId=eid)
+          committed=False
+          try:
+              track=api.tracks().get(**kw,track='production').execute()
+              existing=track.get('releases',[])
+              assert existing, 'No editable Production release'
+              candidates=[r for r in existing if list(map(str,r.get('versionCodes',[])))==['12']]
+              assert len(candidates)==1 and candidates[0].get('status')=='completed', 'Production edit is not completed code12'
+              assert all(all(str(v) in ('8','12') for v in r.get('versionCodes',[])) for r in existing), 'Different release in current edit'
+              allowed=('name','versionCodes','releaseNotes','status','userFraction','countryTargeting','inAppUpdatePriority')
+              unchanged=[{key:value for key,value in r.items() if key in allowed} for r in existing]
+              api.tracks().update(**kw,track='production',body={'track':'production','releases':unchanged}).execute()
+              api.validate(**kw).execute()
+              response=api.commit(**kw,changesNotSentForReview=False,
+                                  changesInReviewBehavior='ERROR_IF_IN_REVIEW').execute()
+              committed=True
+              print('RIVOTALK_CODE12_SEND_FOR_REVIEW_COMMITTED='+json.dumps(
+                  {'package':pkg,'versionCode':12,'track':'production',
+                   'noNewBundle':True,'noArtworkChanges':True,
+                   'changesNotSentForReview':False,
+                   'existingReviewProtected':True,
+                   'editId':response.get('id')},sort_keys=True))
+          finally:
+              if not committed:
+                  try: api.delete(**kw).execute()
+                  except Exception: print('RIVOTALK_REVIEW_EDIT_CLEANUP_WARNING')
+          PY
+      - name: Confirm review lifecycle via read-only release endpoint
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: python tools/play-publisher/audit_releases.py --package com.ribhlab.rivotalk
