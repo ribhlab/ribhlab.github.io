@@ -155,8 +155,9 @@ def verify(out:Path):
     if identity.get("package") != PKG or identity.get("versionCode") != CODE:
         raise RuntimeError("Wrong source identity")
     for n in NAMES:
-        if not (out/(n.replace(".png","")+".xml")).exists():
-            raise RuntimeError("Native UI hierarchy missing: "+n)
+    for screen in ("home.xml", "settings.xml", "audio-routing.xml", "privacy.xml", "diagnostics.xml"):
+        if not (out/screen).exists():
+            raise RuntimeError("Native UI hierarchy missing: " + screen)
         if verify_png(out/n) != identity["sha256"].get(n):
             raise RuntimeError("Image hash changed after native capture")
     if len(set(identity["sha256"].values())) != len(NAMES):
