@@ -112,6 +112,16 @@ def validate(out: Path) -> dict:
     hashes = {name: real.verify_image(out / name) for name in FILES}
     if len(set(hashes.values())) != len(FILES):
         raise RuntimeError("Duplicated or unchanged emulator screenshots")
+    # No black video rectangle is accepted on the first feature screenshot.
+    # Check actual captured pixels; this protects Play from the old empty preview.
+    from PIL import Image
+    with Image.open(out / "phone-02-ai.png") as im:
+        region = im.convert("RGB").crop((290, 265, 790, 465)).resize((100, 40))
+        colors = list(region.getdata())
+        black = sum(1 for r,g,b in colors if max(r,g,b) < 12) / len(colors)
+        if black > 0.65:
+            raise RuntimeError("Preview is still mostly black; refuse flawed Play screenshots")
+
     identity = json.loads((out / "identity.json").read_text(encoding="utf-8"))
     if identity.get("package") != PACKAGE or identity.get("versionCode") != VERSION_CODE:
         raise RuntimeError("Wrong app/version screenshot set")
@@ -127,6 +137,21 @@ def capture(apk: Path, out: Path):
     if not apk.is_file():
         raise RuntimeError("Original signed APK missing")
     real.setup_sample_video = real_demo_video
+    native_screenshot = real.screenshot
+
+    def screenshot_with_actual_video_frame(output: Path, name: str):
+        if name == "phone-02-ai.png":
+            nodes = real.dump_ui(output, "before-playback")
+            if not real.tap(nodes, "Play"):
+                raise RuntimeError("Cannot start actual signed app video playback")
+            time.sleep(0.8)
+            playing_nodes = real.dump_ui(output, "during-playback")
+            if not real.tap(playing_nodes, "Pause"):
+                raise RuntimeError("Cannot pause real app at a visible video frame")
+            time.sleep(0.7)
+        native_screenshot(output, name)
+
+    real.screenshot = screenshot_with_actual_video_frame
     names = real.capture(apk, out)
     if names != FILES[:5]:
         raise RuntimeError("Unexpected original-app capture screens")
