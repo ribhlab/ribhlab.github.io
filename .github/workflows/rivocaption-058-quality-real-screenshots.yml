@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/rivocaption-058-quality-real-screenshots.yml
+      - tools/play-publisher/rivocaption_058_quality_native_screenshots.py
   workflow_dispatch:
 permissions:
   contents: write
