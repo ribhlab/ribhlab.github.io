@@ -52,19 +52,22 @@ def main():
             break
         time.sleep(2)
     else:
-        all_logs=adb("logcat","-d","-t","2000",timeout=35)
-        (a.output/"android-runtime.log").write_text(all_logs)
-        lines=all_logs.splitlines()
-        hits=[i for i,line in enumerate(lines) if
-            ("FATAL EXCEPTION" in line or "Process: "+package in line or
-             "Unable to start activity" in line or "NoClassDefFoundError" in line or
-             "ClassNotFoundException" in line or "NoSuchMethodError" in line)]
+        buffers={}
+        for buffer in ("crash","main","system"):
+            try: buffers[buffer]=adb("logcat","-b",buffer,"-d","-v","time",timeout=35)
+            except Exception as exc: buffers[buffer]="LOG_BUFFER_ERROR: "+str(exc)
+            (a.output/("android-"+buffer+".log")).write_text(buffers[buffer])
+        lines=(buffers["crash"]+"\n"+buffers["main"]).splitlines()
+        hits=[i for i,line in enumerate(lines) if any(x in line for x in (
+            "FATAL EXCEPTION", "Process: "+package, "Unable to start activity",
+            "NoClassDefFoundError","ClassNotFoundException","NoSuchMethodError",
+            "NullPointerException","VerifyError","InflateException","AndroidRuntime"))]
         blocks=[]
-        for i in hits[-8:]:
-            blocks.extend(lines[max(0,i-2):min(len(lines),i+22)])
+        for i in hits[-15:]:
+            blocks.extend(lines[max(0,i-2):min(len(lines),i+26)])
         print("RIVO14_APP_LAUNCH_DIAGNOSTIC="+
-              "\\n".join(blocks)[-11000:],flush=True)
-        raise RuntimeError("RivoTalk alpha14 did not show radio UI. AndroidRuntime diagnostics archived.")
+              "\\n".join(blocks)[-25000:],flush=True)
+        raise RuntimeError("RivoTalk alpha14 did not show radio UI. Android crash/main/system logs archived.")
     help_keys=[n for n in nodes if "Help and quick start".casefold() in (
         n.get("text","")+" "+n.get("content-desc","")).casefold()]
     assert help_keys, "Hardware Help button not accessible"
