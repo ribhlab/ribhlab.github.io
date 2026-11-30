@@ -1,0 +1,94 @@
+name: RivoCaption 0.4.14 — replace flawed Play screenshots with genuine cleaner captures
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/rivocaption-058-quality-real-screenshots.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: google-play-com.rivocaption.editor
+  cancel-in-progress: false
+jobs:
+  capture-audit-publish:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Install existing Play publisher and image dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m py_compile tools/play-publisher/rivocaption_058_quality_native_screenshots.py
+          command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+      - name: Verify exact signed production APK and original Play certificate
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rc058-signed /tmp/rc058-real
+          gh release download rivocaption-v0.4.14-code28-original-key-signed --repo univcours/ribhlab --dir /tmp/rc058-signed
+          (cd /tmp/rc058-signed && sha256sum --check SHA256SUMS.txt)
+          grep -Fx 'SOURCE_BUILD_COMMIT=eec59d19509005f112202c6477f156d9c1836543' /tmp/rc058-signed/SOURCE-IDENTITY-054.txt
+          grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' /tmp/rc058-signed/SOURCE-IDENTITY-054.txt
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -r | head -1)"
+          "$SDKMANAGER" --install 'build-tools;36.0.0'
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK=/tmp/rc058-signed/RivoCaption-0.4.14-ORIGINAL-KEY-SIGNED.apk
+          test -s "$APK"
+          "$TOOLS/aapt" dump badging "$APK" |
+            grep -F "package: name='com.rivocaption.editor' versionCode='28' versionName='0.4.14'"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" > /tmp/rc058-signed/apk-certificate.txt
+          grep -Fqi 'e9b3e2779575ba08a91372fc3885eba01dd3e73e' /tmp/rc058-signed/apk-certificate.txt
+      - name: Enable Android emulator acceleration
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capture genuine installed RivoCaption screens at cleaner 480dp width
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          ram-size: 3072M
+          disk-size: 2048M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 2048 -no-metrics
+          disable-animations: true
+          script: python tools/play-publisher/rivocaption_058_quality_native_screenshots.py --source /tmp/rc058-real --apk /tmp/rc058-signed/RivoCaption-0.4.14-ORIGINAL-KEY-SIGNED.apk
+      - name: Strict screenshot and actual Android hierarchy audit
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivocaption_058_quality_native_screenshots.py --source /tmp/rc058-real
+      - name: Archive original full-resolution screenshots and audit evidence
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rivocaption-v0.4.14-code28-refreshed-real-screens-${{ github.run_id }}
+          name: RivoCaption 0.4.14 — real refreshed UI captures
+          prerelease: true
+          fail_on_unmatched_files: true
+          files: |
+            /tmp/rc058-real/phone-*.png
+            /tmp/rc058-real/home.xml
+            /tmp/rc058-real/after-import.xml
+            /tmp/rc058-real/after-styles.xml
+            /tmp/rc058-real/after-captions.xml
+            /tmp/rc058-real/after-export.xml
+            /tmp/rc058-real/settings.xml
+            /tmp/rc058-real/identity.json
+      - name: Replace screenshot photos ONLY in existing Play listings using proven publisher
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivocaption_058_quality_native_screenshots.py --source /tmp/rc058-real --apply --confirm REPLACE_RIVOCAPTION_CODE28_GENUINE_SCREENSHOTS
+          echo 'REFRESHED_GENUINE_PLAY_IMAGES_SUBMITTED=TRUE' }} "$GITHUB_STEP_SUMMARY"
