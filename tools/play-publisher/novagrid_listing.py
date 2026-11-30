@@ -122,7 +122,11 @@ def apply_listing(data, images):
                         ),
                     ).execute()
         edits.validate(packageName=PACKAGE, editId=eid).execute()
-        edits.commit(packageName=PACKAGE, editId=eid).execute()
+        edits.commit(
+            packageName=PACKAGE, editId=eid,
+            changesNotSentForReview=False,
+            changesInReviewBehavior="ERROR_IF_IN_REVIEW",
+        ).execute()
         committed = True
         return {"result": "LISTING_COMMITTED", "package": PACKAGE, "languages": sorted(LOCALES),
                 "icon": "owner_supplied_verified", "featureGraphic": "owner_supplied_verified",
