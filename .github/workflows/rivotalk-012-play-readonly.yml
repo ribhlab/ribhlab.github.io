@@ -1,4 +1,4 @@
-name: RivoTalk alpha12 Play Console release state (read-only)
+name: RivoTalk alpha12 Play Console post-submit read-only verification
 on:
   push:
     branches: [main]
