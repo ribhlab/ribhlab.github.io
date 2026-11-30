@@ -1,5 +1,9 @@
 name: NovaGrid - sign verified 2000026 with original NovaGrid upload key
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/novagrid-original-upload-key-sign.yml'
   workflow_dispatch:
 permissions:
   contents: write
