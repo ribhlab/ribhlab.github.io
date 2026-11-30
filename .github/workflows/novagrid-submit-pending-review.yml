@@ -1,0 +1,56 @@
+name: NovaGrid - safely submit pending Play Console changes for review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/novagrid-submit-pending-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.novagrid.cosmicpuzzle
+  cancel-in-progress: false
+jobs:
+  submit-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: play-production
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install official Google Play API dependencies
+        run: python -m pip install -r tools/play-publisher/requirements.txt
+      - name: Submit NovaGrid pending store listing without canceling any existing review
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "tools/play-publisher")
+          from publish import get_credentials
+          from googleapiclient.discovery import build
+          from googleapiclient.errors import HttpError
+          package = "com.novagrid.cosmicpuzzle"
+          api = build("androidpublisher", "v3", credentials=get_credentials(), cache_discovery=False)
+          edits = api.edits()
+          edit_id = edits.insert(packageName=package, body={}).execute()["id"]
+          try:
+              edits.commit(
+                  packageName=package,
+                  editId=edit_id,
+                  changesNotSentForReview=False,
+                  changesInReviewBehavior="ERROR_IF_IN_REVIEW",
+              ).execute()
+              print("NOVAGRID_REVIEW_API_COMMIT=ACCEPTED")
+              print("NOTE: Confirm Play Console Publishing overview, app review status and managed publishing.")
+          except HttpError as e:
+              print("NOVAGRID_REVIEW_API_COMMIT=FAILED status=" + str(e.resp.status))
+              try:
+                  edits.delete(packageName=package, editId=edit_id).execute()
+              except Exception:
+                  pass
+              raise SystemExit(2)
+          PY
