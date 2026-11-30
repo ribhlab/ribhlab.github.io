@@ -1,0 +1,129 @@
+name: RivoSticker 1.0.7 code8 — verified Google Play Production publisher
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivosticker-107-verified-production.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.ribhlab.rivosticker
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Prepare existing native RibhLab publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt
+          python -m py_compile tools/play-publisher/publish.py
+      - name: Download and verify exact signed code8 candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            if gh release view rivosticker-v1.0.7-signed --repo univcours/ribhlab --json assets --jq '.assets[] | select(.name=="RivoSticker-1.0.7-RivoScan-SIGNED.aab") | .name' | grep -Fx 'RivoSticker-1.0.7-RivoScan-SIGNED.aab'; then break; fi
+            if [ "$i" = 90 ]; then echo 'Verified signed AAB not available'; exit 1; fi
+            sleep 10
+          done
+          mkdir -p candidate-107
+          gh release download rivosticker-v1.0.7-signed \
+            --repo univcours/ribhlab --dir candidate-107
+          test -s candidate-107/RivoSticker-1.0.7-RivoScan-SIGNED.aab
+          (cd candidate-107 && sha256sum --check SHA256SUMS.txt)
+          grep -Fx 'PACKAGE=com.ribhlab.rivosticker' candidate-107/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_NAME=1.0.7' candidate-107/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_CODE=8' candidate-107/SOURCE-IDENTITY.txt
+          grep -Fx 'SOURCE_BUILD_COMMIT=9ab40a2a27a723d3053781db40911c51323e4b73' candidate-107/SOURCE-IDENTITY.txt
+          grep -Eq '^UNSIGNED_AAB_SHA256=[0-9a-f]{64}$' candidate-107/SOURCE-IDENTITY.txt
+          grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' candidate-107/SOURCE-IDENTITY.txt
+          jarsigner -verify candidate-107/RivoSticker-1.0.7-RivoScan-SIGNED.aab > "$RUNNER_TEMP/code8verify.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/code8verify.txt"
+          keytool -printcert -jarfile candidate-107/RivoSticker-1.0.7-RivoScan-SIGNED.aab | \
+            grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+      - name: Preflight existing production and registered version codes
+        shell: bash
+        id: preflight
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,os,sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.ribhlab.rivosticker'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              params=dict(packageName=pkg,editId=eid)
+              tracks=edits.tracks().list(**params).execute().get('tracks',[])
+              current=[dict(track=t.get('track'),status=r.get('status'),codes=[str(v) for v in r.get('versionCodes',[])])
+                       for t in tracks for r in t.get('releases',[])]
+              bundles=[str(b.get('versionCode')) for b in edits.bundles().list(**params).execute().get('bundles',[])]
+              print('RIVOSTICKER_CODE8_PREFLIGHT_TRACKS='+json.dumps(current))
+              print('RIVOSTICKER_CODE8_PREFLIGHT_BUNDLES='+json.dumps(bundles))
+              prod=[r for r in current if r['track']=='production']
+              if any(r['status']!='completed' or len(r['codes'])!=1 for r in prod):
+                  raise RuntimeError('Existing production draft, staged or multi-version release; refuse to replace')
+              if any(int(v)>8 for r in current for v in r['codes']) or any(int(v)>8 for v in bundles):
+                  raise RuntimeError('Play already has a newer code than 8; refuse stale publish')
+              if any('8' in r['codes'] and r['track']!='production' for r in current):
+                  raise RuntimeError('Code8 already in a non-production track; avoid duplicate')
+              if any('8' in r['codes'] for r in prod):
+                  print('RIVOSTICKER_CODE8_ALREADY_PRODUCTION=TRUE')
+                  skip='true'
+              else:
+                  if '8' in bundles:
+                      raise RuntimeError('Code8 already registered in Play library; do not reupload the same versionCode')
+                  skip='false'
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('skip_publish='+skip+'\n')
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+      - name: Publish original-key verified code8 through existing native publisher
+        if: steps.preflight.outputs.skip_publish != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/publish.py \
+            --aab candidate-107/RivoSticker-1.0.7-RivoScan-SIGNED.aab \
+            --package com.ribhlab.rivosticker \
+            --track production --status completed \
+            --name 'RivoSticker 1.0.7 (8)' \
+            --notes 'Standalone text sticker studio, custom fonts, adjustable glow, gradient and outline effects, optional animation and GIF export. Improved cartoon, anime, sketch and poster previews, adaptive editing controls and operation progress.' \
+            --language en-US --confirm-production PUBLISH
+      - name: Verify final committed Play Production state
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.ribhlab.rivosticker'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              r=edits.tracks().get(packageName=pkg,editId=eid,track='production').execute()
+              releases=r.get('releases',[])
+              print('RIVOSTICKER_CODE8_PLAY_PRODUCTION_API='+json.dumps(releases))
+              assert any(x.get('status')=='completed' and '8' in [str(v) for v in x.get('versionCodes',[])] for x in releases), 'Code8 absent from completed production track'
+              print('RIVOSTICKER_CODE8_LISTED_ON_PRODUCTION=TRUE')
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+          echo 'Production API lists code8 completed. Google Play storefront rollout / user availability remain separate.' >> "$GITHUB_STEP_SUMMARY"
