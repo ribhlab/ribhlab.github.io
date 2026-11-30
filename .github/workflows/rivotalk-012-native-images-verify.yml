@@ -1,0 +1,46 @@
+name: RivoTalk alpha12 verify five Play images and review state (read-only)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivotalk-012-native-images-verify.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 12
+    env:
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      PYTHONPATH: tools/play-publisher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install -r tools/play-publisher/requirements.txt
+      - name: Read exactly five RivoTalk store phone images without changes
+        run: |
+          python - <<'PY'
+          import json
+          from googleapiclient.discovery import build
+          from publish import get_credentials
+          from audit_releases import audit
+          pkg='com.ribhlab.rivotalk'
+          service=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=service.insert(packageName=pkg,body={}).execute()['id']
+          kw={'packageName':pkg,'editId':eid}
+          try:
+              images=service.images().list(**kw,language='en-US',imageType='phoneScreenshots').execute().get('images',[])
+              print('RIVOTALK_PLAY_5_SCREENSHOTS='+json.dumps({'package':pkg,'count':len(images),'images':[{'id':x.get('id')} for x in images]},sort_keys=True))
+              assert len(images)==5, 'Expected five store screenshots after verified upload'
+              track=service.tracks().get(**kw,track='production').execute().get('releases',[])
+              print('RIVOTALK_PLAY_PRODUCTION_RELEASE='+json.dumps(track,sort_keys=True))
+          finally:
+              service.delete(**kw).execute()
+          try:
+              snapshot=audit(pkg,tracks=('production',))
+              print('RIVOTALK_PLAY_REVIEW_LIFECYCLE='+json.dumps(snapshot['tracks']['production'],sort_keys=True))
+          except Exception as error:
+              print('RIVOTALK_REVIEW_STATE_UNAVAILABLE='+type(error).__name__)
+          PY
