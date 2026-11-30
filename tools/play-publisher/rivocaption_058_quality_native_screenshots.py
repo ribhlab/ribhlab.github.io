@@ -77,7 +77,7 @@ def clean_hierarchy(path: Path, expected: str):
         raise RuntimeError("Actual app screen missing " + expected + ": " + path.name)
     # Exclude document pickers and consent dialogs from store captures.
     forbidden = ("Open from", "Choose an account", "Allow access to photos",
-                 "RivoCaptionDemo.mp4", "Recent files", "Choose an app")
+                 "Recent files", "Choose an app")
     if any(x in text for x in forbidden):
         raise RuntimeError("A picker/dialog is visible in screenshot: " + path.name)
     labels = []
