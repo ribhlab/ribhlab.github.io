@@ -34,9 +34,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for i in $(seq 1 90); do
+          for i in $(seq 1 360); do
             if gh release view rivosticker-v1.0.7-signed --repo univcours/ribhlab --json assets --jq '.assets[] | select(.name=="RivoSticker-1.0.7-RivoScan-SIGNED.aab") | .name' | grep -Fx 'RivoSticker-1.0.7-RivoScan-SIGNED.aab'; then break; fi
-            if [ "$i" = 90 ]; then echo 'Verified signed AAB not available'; exit 1; fi
+            if [ "$i" = 360 ]; then echo 'Verified signed AAB not available'; exit 1; fi
             sleep 10
           done
           mkdir -p candidate-107
