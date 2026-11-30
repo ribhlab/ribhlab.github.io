@@ -20,7 +20,7 @@ VERSION = "0.1.0-alpha12"
 NAMES = [
     "phone-01-offline-radio.png",
     "phone-02-settings.png",
-    "phone-03-audio-output.png",
+    "phone-03-advanced-settings.png",
     "phone-04-privacy.png",
     "phone-05-diagnostics.png",
 ]
@@ -119,13 +119,15 @@ def start(apk: Path, out: Path):
     if not any("name" in (n.get("text","")+n.get("content-desc","")).lower() for n in settings):
         raise RuntimeError("Settings screen lacks editable name; refusing substitute capture")
     shot(out,NAMES[1],"settings")
-    if not click(out,"audio-find",("Audio output",),swipes=4):
-        raise RuntimeError("Audio output setting not rendered in actual Alpha12")
-    # Tapping the Audio output heading may be inert; capture the visible radio choices.
-    audio=dump(out,"audio-choices")
-    if not any("loudspeaker" in (n.get("text","")+n.get("content-desc","")).lower() for n in audio):
-        raise RuntimeError("No audio routing choices in expected settings state")
-    shot(out,NAMES[2],"audio-routing")
+    # Show a genuinely different lower settings viewport instead of tapping
+    # an inert section heading (which creates an identical screenshot).
+    adb("shell", "input", "swipe", "520", "1450", "520", "460", "550")
+    time.sleep(2)
+    advanced=dump(out,"advanced-settings-evidence")
+    if not all(any(label in (n.get("text","")+n.get("content-desc","")).lower()
+                   for n in advanced) for label in ("privacy", "diagnostics")):
+        raise RuntimeError("Cannot verify lower settings viewport with Privacy and Diagnostics")
+    shot(out,NAMES[2],"advanced-settings")
     if not click(out,"privacy-find",("Privacy",),swipes=5):
         raise RuntimeError("Privacy control not found")
     private=dump(out,"privacy-dialog")
@@ -154,7 +156,7 @@ def verify(out:Path):
     identity=json.loads((out/"identity.json").read_text(encoding="utf-8"))
     if identity.get("package") != PKG or identity.get("versionCode") != CODE:
         raise RuntimeError("Wrong source identity")
-    for screen in ("home.xml", "settings.xml", "audio-routing.xml", "privacy.xml", "diagnostics.xml"):
+    for screen in ("home.xml", "settings.xml", "advanced-settings.xml", "privacy.xml", "diagnostics.xml"):
         if not (out/screen).exists():
             raise RuntimeError("Native UI hierarchy missing: " + screen)
     for n in NAMES:
