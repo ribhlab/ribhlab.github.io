@@ -39,7 +39,7 @@ jobs:
           grep -Fx 'PACKAGE=com.rivocaption.editor' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Fx 'VERSION_NAME=0.4.15' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Fx 'VERSION_CODE=29' candidate-055/SOURCE-IDENTITY-055.txt
-          grep -Fx 'SOURCE_BUILD_COMMIT=3b9c9eb113806516aacfde7540d9743152237bd6' candidate-055/SOURCE-IDENTITY-055.txt
+          grep -Fx 'SOURCE_BUILD_COMMIT=bcdba974805f4408559b89c8053ce671bf107ab1' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Eq '^UNSIGNED_AAB_SHA256=[0-9a-f]{64}$' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Fx 'LOCAL_UNIT_TESTS=67' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Fx 'STRICT_UI_LANGUAGES=14' candidate-055/SOURCE-IDENTITY-055.txt
