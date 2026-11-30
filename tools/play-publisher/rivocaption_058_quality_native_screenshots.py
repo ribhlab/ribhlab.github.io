@@ -152,6 +152,28 @@ def capture(apk: Path, out: Path):
         native_screenshot(output, name)
 
     real.screenshot = screenshot_with_actual_video_frame
+    original_dump_ui = real.dump_ui
+
+    def recover_from_android_launcher_dialog(output: Path, label: str):
+        if label != "home":
+            return original_dump_ui(output, label)
+        for attempt in range(4):
+            nodes = original_dump_ui(output, "home")
+            visible = " ".join(x.get("text", "") for x in nodes)
+            if "Your creative studio" in visible:
+                return nodes
+            # Pixel Launcher / System UI can ANR on a cold Google APIs emulator.
+            # This is a system startup dialog, not an RivoCaption error.
+            if "isn't responding" in visible or "not responding" in visible:
+                real.tap(nodes, "Wait")
+                print("ANDROID_LAUNCHER_ANR_RECOVERED_ATTEMPT=" + str(attempt + 1), flush=True)
+            real.adb("shell", "am", "force-stop", PACKAGE)
+            real.adb("shell", "am", "start", "-W", "-n",
+                     PACKAGE + "/com.rivocaption.editor.MainActivity")
+            time.sleep(10)
+        return original_dump_ui(output, "home")
+
+    real.dump_ui = recover_from_android_launcher_dialog
     names = real.capture(apk, out)
     if names != FILES[:5]:
         raise RuntimeError("Unexpected original-app capture screens")
