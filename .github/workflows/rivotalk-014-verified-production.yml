@@ -221,4 +221,4 @@ jobs:
           print('RIVOTALK_ALPHA14_REVIEW_LIFECYCLE='+json.dumps(state,sort_keys=True),flush=True)
           PY
 
-# Re-run: capture AndroidRuntime diagnostics on native signed release app startup.
+# Re-run: capture persistent Android crash buffer on release app startup.
