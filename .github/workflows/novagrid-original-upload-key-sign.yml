@@ -1,0 +1,91 @@
+name: NovaGrid - sign verified 2000026 with original NovaGrid upload key
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: novagrid-original-key-2000026
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    environment: play-production
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NOVA_KEY_B64: ${{ secrets.NOVAGRID_UPLOAD_KEYSTORE_BASE64 }}
+      NOVA_STORE_PASS: ${{ secrets.NOVAGRID_UPLOAD_KEYSTORE_PASSWORD }}
+      NOVA_ALIAS: ${{ secrets.NOVAGRID_UPLOAD_KEY_ALIAS }}
+      NOVA_KEY_PASS: ${{ secrets.NOVAGRID_UPLOAD_KEY_PASSWORD }}
+      EXPECTED_SHA256: '1d9c5bcb4de78cbe9d38bfadeea4331a785242436de6fbadf2f3baa21db0e1a2'
+      STAGING_TAG: novagrid-unsigned-2000026-46504716343
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Require NOVAGRID original upload-key secrets only
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in NOVA_KEY_B64 NOVA_STORE_PASS NOVA_ALIAS NOVA_KEY_PASS; do
+            if [ -z "${!name:-}" ]; then echo "::error::NovaGrid original signing secret missing: $name"; exit 2; fi
+          done
+          [[ "$NOVA_ALIAS" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "::error::Invalid NovaGrid key alias"; exit 2; }
+          echo "NOVAGRID_ORIGINAL_KEY_SECRET_SET=COMPLETE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Download exact audited production unsigned AAB from source repo
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source signed
+          gh release download "$STAGING_TAG" --repo univcours/app --pattern NovaGrid-Cosmic-Play-UNSIGNED.aab --dir source
+          echo "$EXPECTED_SHA256  source/NovaGrid-Cosmic-Play-UNSIGNED.aab" | sha256sum -c
+          unzip -t source/NovaGrid-Cosmic-Play-UNSIGNED.aab | tail -1
+          unzip -Z -1 source/NovaGrid-Cosmic-Play-UNSIGNED.aab | grep -Fx base/manifest/AndroidManifest.xml
+      - name: Validate package, version, SDK, and real AdMob application ID
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle source/NovaGrid-Cosmic-Play-UNSIGNED.aab
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle source/NovaGrid-Cosmic-Play-UNSIGNED.aab > "$RUNNER_TEMP/novagrid-manifest.xml"
+          grep -Fq 'package="com.novagrid.cosmicpuzzle"' "$RUNNER_TEMP/novagrid-manifest.xml"
+          grep -Fq 'versionCode="2000026"' "$RUNNER_TEMP/novagrid-manifest.xml"
+          grep -Fq 'targetSdkVersion="36"' "$RUNNER_TEMP/novagrid-manifest.xml"
+          grep -Fq 'ca-app-pub-7945572016731367~1688423435' "$RUNNER_TEMP/novagrid-manifest.xml"
+          ! grep -Fq 'android:debuggable="true"' "$RUNNER_TEMP/novagrid-manifest.xml"
+          ! unzip -Z -1 source/NovaGrid-Cosmic-Play-UNSIGNED.aab | grep -Eq '^META-INF/[^/]+\.(RSA|DSA|EC)$'
+      - name: Sign with original NovaGrid key (never use RivoScan substitute)
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          keyfile="$RUNNER_TEMP/novagrid-original-upload-key.jks"
+          printf '%s' "$NOVA_KEY_B64" | base64 --decode > "$keyfile"
+          test -s "$keyfile"
+          keytool -list -keystore "$keyfile" -storepass:env NOVA_STORE_PASS -alias "$NOVA_ALIAS" >/dev/null
+          output=signed/NovaGrid-Cosmic-Play-2000026-SIGNED.aab
+          jarsigner -keystore "$keyfile" -storepass:env NOVA_STORE_PASS -keypass:env NOVA_KEY_PASS -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$output" source/NovaGrid-Cosmic-Play-UNSIGNED.aab "$NOVA_ALIAS"
+          jarsigner -verify "$output" > "$RUNNER_TEMP/verification.txt" 2>&1
+          grep -Fq 'jar verified' "$RUNNER_TEMP/verification.txt"
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle "$output"
+          echo "NOVAGRID_ORIGINAL_KEY_SIGNED=TRUE" >> "$GITHUB_STEP_SUMMARY"
+          echo "Upload signing certificate: compare with NovaGrid's Play Console App Integrity before rolling out." >> "$GITHUB_STEP_SUMMARY"
+          keytool -printcert -jarfile "$output" | grep -E 'SHA1:|SHA256:' >> "$GITHUB_STEP_SUMMARY"
+          (cd signed && sha256sum *.aab > SHA256SUMS.txt)
+      - name: Release signed candidate for existing Google Play Publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create novagrid-v2000026-original-key-signed signed/* --repo "$GITHUB_REPOSITORY" --prerelease --title 'NovaGrid 2000026 original-key signed Play candidate' --notes 'Official com.novagrid.cosmicpuzzle; signed using NOVAGRID_UPLOAD_* original keystore secrets after strict SHA256/manifest checks. Google Play upload-key certificate must match registered key. Production rollout is a separate verified publisher step.'
+      - name: Upload signed verification artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: novagrid-2000026-original-upload-key-signed
+          path: signed/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Delete ephemeral signing keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/novagrid-original-upload-key.jks"
