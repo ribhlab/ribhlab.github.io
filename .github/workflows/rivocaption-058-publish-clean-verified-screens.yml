@@ -1,0 +1,62 @@
+name: RivoCaption — publish 2 verified original Android screenshots, no black video
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/rivocaption-058-publish-clean-verified-screens.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: google-play-com.rivocaption.editor
+  cancel-in-progress: false
+jobs:
+  replace-broken-photos:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 35
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Prepare unchanged successful Play media publisher
+        run: |
+          set -euo pipefail
+          python -m pip install -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m py_compile tools/play-publisher/rivocaption_058_publish_verified_clean_screens.py
+      - name: Download real emulator screenshots from signed APK QA run
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rc058-verified
+          gh run download 46536604841 --repo "$GITHUB_REPOSITORY" --name rivocaption-058-native-captures --dir /tmp/rc058-verified
+          test -s /tmp/rc058-verified/phone-01-home.png
+          test -s /tmp/rc058-verified/phone-06-settings.png
+          test -s /tmp/rc058-verified/identity.json
+          test -s /tmp/rc058-verified/home.xml
+          test -s /tmp/rc058-verified/settings.xml
+      - name: Reject fabricated, outdated, missing or corrupted Android screenshots
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivocaption_058_publish_verified_clean_screens.py --source /tmp/rc058-verified
+      - name: Preserve exact genuine capture evidence for Play listing audit
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rivocaption-code28-clean-real-gallery-${{ github.run_id }}
+          name: RivoCaption 0.4.14 — two genuine clean Play screenshots
+          prerelease: true
+          fail_on_unmatched_files: true
+          files: |
+            /tmp/rc058-verified/phone-01-home.png
+            /tmp/rc058-verified/phone-06-settings.png
+            /tmp/rc058-verified/home.xml
+            /tmp/rc058-verified/settings.xml
+            /tmp/rc058-verified/identity.json
+      - name: Replace flawed phone screenshots only across all Play locales
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivocaption_058_publish_verified_clean_screens.py --source /tmp/rc058-verified --apply --confirm PUBLISH_VERIFIED_RIVOCAPTION_CLEAN_SCREENSHOTS
+          echo 'RIVOCAPTION_CLEAN_REAL_PLAY_SCREENSHOTS_COMMITTED=TRUE' }} "$GITHUB_STEP_SUMMARY"
