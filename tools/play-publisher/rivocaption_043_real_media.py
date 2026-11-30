@@ -137,7 +137,7 @@ def open_video_in_picker(out: Path):
 def capture(apk: Path, out: Path):
     out.mkdir(parents=True, exist_ok=True)
     adb("shell", "wm", "size", "1080x1920")
-    adb("shell", "wm", "density", "440")
+    adb("shell", "wm", "density", os.environ.get("RIVOCAPTION_CAPTURE_DENSITY", "440"))
     adb("shell", "settings", "put", "system", "font_scale", "1.0")
     adb("install", "-r", str(apk), timeout=200)
     adb("shell", "svc", "wifi", "disable")
