@@ -13,7 +13,7 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     environment: play-testing
-    timeout-minutes: 40
+    timeout-minutes: 55
     env:
       GH_TOKEN: ${{ github.token }}
       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
@@ -98,13 +98,62 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python tools/play-publisher/publish.py \
-            --aab candidate-107/RivoSticker-1.0.7-RivoScan-SIGNED.aab \
-            --package com.ribhlab.rivosticker \
-            --track production --status completed \
-            --name 'RivoSticker 1.0.7 (8)' \
-            --notes 'Standalone text sticker studio, custom fonts, adjustable glow, gradient and outline effects, optional animation and GIF export. Improved cartoon, anime, sketch and poster previews, adaptive editing controls and operation progress.' \
-            --language en-US --confirm-production PUBLISH
+          python -u - <<'PY'
+          import sys, json, hashlib
+          from pathlib import Path
+          import httplib2
+          from google_auth_httplib2 import AuthorizedHttp
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaFileUpload
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials, build_parser, validate, get_target_track, build_releases
+
+          args=build_parser().parse_args([
+              '--aab','candidate-107/RivoSticker-1.0.7-RivoScan-SIGNED.aab',
+              '--package','com.ribhlab.rivosticker','--track','production',
+              '--status','completed','--name','RivoSticker 1.0.7 (8)',
+              '--notes','Standalone text sticker studio, custom fonts, adjustable glow, gradient and outline effects, optional animation and GIF export. Improved cartoon, anime, sketch and poster previews, adaptive editing controls and operation progress.',
+              '--language','en-US','--confirm-production','PUBLISH'])
+          aab=validate(args)
+          with aab.open('rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest()=='63d180c887155156ae181bb868bfd31516d1cac023b6fa052fa843b3902f461b'
+          assert aab.stat().st_size==114244707
+          # Existing RibhLab publisher helpers + proven RivoSticker 1.0.5 transport.
+          transport=httplib2.Http(timeout=300)
+          transport.redirect_codes=transport.redirect_codes-{308}
+          edits=build('androidpublisher','v3',http=AuthorizedHttp(get_credentials(),http=transport),cache_discovery=False).edits()
+          eid=edits.insert(packageName=args.package,body={}).execute()['id']
+          kw=dict(packageName=args.package,editId=eid)
+          committed=False
+          try:
+              target,existing=get_target_track(edits,args.package,eid,args.track)
+              assert target=='production' and len(existing)==1
+              assert existing[0].get('status')=='completed'
+              assert list(map(str,existing[0].get('versionCodes',[]))) in (['6'],['7'])
+              tracks=edits.tracks().list(**kw).execute().get('tracks',[])
+              bundles=edits.bundles().list(**kw).execute().get('bundles',[])
+              assert all(int(v)<8 for t in tracks for r in t.get('releases',[]) for v in r.get('versionCodes',[]))
+              assert all(int(b['versionCode'])<8 for b in bundles)
+              media=MediaFileUpload(str(aab),mimetype='application/octet-stream',resumable=True,chunksize=8*1024*1024)
+              request=edits.bundles().upload(**kw,media_body=media)
+              response=None
+              while response is None:
+                  progress,response=request.next_chunk(num_retries=4)
+                  if progress:
+                      print('RIVOSTICKER_CODE8_UPLOAD_PERCENT='+str(round(progress.progress()*100)),flush=True)
+              assert str(response.get('versionCode'))=='8'
+              print('RIVOSTICKER_CODE8_AAB_UPLOAD_VERIFIED=TRUE',flush=True)
+              releases=build_releases(args,'8',existing)
+              edits.tracks().update(**kw,track=target,body={'track':target,'releases':releases}).execute()
+              edits.validate(**kw).execute()
+              result=edits.commit(**kw,changesNotSentForReview=False,changesInReviewBehavior='ERROR_IF_IN_REVIEW').execute()
+              committed=True
+              print('RIVOSTICKER_CODE8_PRODUCTION_COMMITTED='+json.dumps({'package':args.package,'versionCode':8,'status':'completed','track':target,'editId':result.get('id')}),flush=True)
+          finally:
+              if not committed:
+                  try: edits.delete(**kw).execute()
+                  except Exception: print('Uncommitted edit cleanup failed',file=sys.stderr,flush=True)
+          PY
       - name: Verify final committed Play Production state
         shell: bash
         run: |
