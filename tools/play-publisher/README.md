@@ -1,5 +1,7 @@
 # RibhLab Google Play Publisher
 
+**For all Android signing and publishing tasks, start with [RibhLab Android Release Hub](START-HERE.md) and its [central launcher](release_hub.py).** The original signer and Play credentials remain in their existing repository secret scopes.
+
 An Android Google Play publisher for multiple apps. GitHub Actions takes an existing, signed Android App Bundle (.aab) from a GitHub Release in this repository, uploads it through the official Google Play Developer API, and creates a release on a chosen track.
 
 **Safe defaults: internal testing + draft.** Draft releases are not sent to users. Production + completed requires explicitly typing PUBLISH and should additionally use required reviewers in a protected GitHub Environment.
