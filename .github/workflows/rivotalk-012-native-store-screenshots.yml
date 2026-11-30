@@ -78,4 +78,4 @@ jobs:
           set -euo pipefail
           python tools/play-publisher/rivotalk_012_native_screens.py --output "$CAPTURES" --publish
 
-# Re-run: native media verifier corrected.
+# Re-run: verified distinct lower settings viewport instead of duplicate audio heading.
