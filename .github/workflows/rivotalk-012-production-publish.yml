@@ -1,0 +1,88 @@
+name: RivoTalk alpha12 - verified signed Production upload
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivotalk-012-production-publish.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.ribhlab.rivotalk
+  cancel-in-progress: false
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    environment: play-production
+    timeout-minutes: 30
+    env:
+      PACKAGE: com.ribhlab.rivotalk
+      VERSION: '12'
+      EXPECTED_AAB_SIZE: '15384077'
+      EXPECTED_AAB_SHA256: ba788df91fdd9b74494d40f8421b3271f9e59d9e9372860a966068810417a56d
+      EXPECTED_CERT_SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
+      AAB: RivoTalk-0.1.0-alpha12-RivoScan-SIGNED.aab
+      SOURCE: https://github.com/univcours/ribhlab/releases/download/rivotalk-alpha12-signed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Validate original signed AAB from pinned GitHub release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p signed
+          curl --fail --location --retry 3 --connect-timeout 30 --output "signed/$AAB" "$SOURCE/$AAB"
+          test "$(stat -c%s "signed/$AAB")" = "$EXPECTED_AAB_SIZE"
+          printf '%s  %s\n' "$EXPECTED_AAB_SHA256" "signed/$AAB" | sha256sum -c
+          unzip -tqq "signed/$AAB"
+          jarsigner -verify "signed/$AAB" 2>&1 | grep -F 'jar verified'
+          keytool -printcert -jarfile "signed/$AAB" | grep -F "SHA1: $EXPECTED_CERT_SHA1"
+          test "$PACKAGE" = 'com.ribhlab.rivotalk'
+          test "$VERSION" = 12
+      - name: Validate existing publisher and offline tests
+        run: |
+          python -m pip install -r tools/play-publisher/requirements.txt
+          python -m pip install 'Pillow>=11,<13'
+          python -m unittest discover tools/play-publisher -p 'test_*.py'
+          python -m py_compile tools/play-publisher/publish.py
+      - name: Confirm current Google Play Production is exactly RivoTalk alpha08
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          PYTHONPATH: tools/play-publisher
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python - <<'PY'
+          from audit_releases import audit
+          result = audit('com.ribhlab.rivotalk', tracks=('production',))
+          prod = result['tracks']['production']
+          assert prod['result']=='OK', 'Production audit failed'
+          releases = prod['releases']
+          assert len(releases)==1, 'Production release structure changed'
+          current = releases[0]
+          assert list(map(str,current['versionCodes']))==['8'], 'Production version is not alpha08 code8'
+          assert current['lifecycle']=='RELEASE_LIFECYCLE_STATE_PUBLISHED', 'Existing release is not published'
+          print('RIVOTALK_PRECHECK_OK production code8 published -> signed alpha12 code12')
+          PY
+      - name: Upload ONLY RivoTalk alpha12 signed bundle to existing Production track
+        shell: bash
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python tools/play-publisher/publish.py \
+            --aab "signed/$AAB" \
+            --package "$PACKAGE" \
+            --track production \
+            --status completed \
+            --name 'RivoTalk 0.1.0-alpha12' \
+            --notes 'Improved offline Bluetooth reconnection, optional Wi-Fi Direct fallback, live link-quality warnings, audio output selection, and AdMob diagnostics.' \
+            --confirm-production PUBLISH
+      - name: Verify RivoTalk new Production review state without Play edits
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python tools/play-publisher/audit_releases.py --package "$PACKAGE"
