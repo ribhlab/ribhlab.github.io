@@ -38,11 +38,33 @@ def main():
                  "android.permission.BLUETOOTH_SCAN","android.permission.POST_NOTIFICATIONS",
                  "android.permission.NEARBY_WIFI_DEVICES"):
         subprocess.run(["adb","shell","pm","grant",package,perm],capture_output=True,timeout=15)
-    adb("shell","am","force-stop",package)
-    adb("shell","am","start","-W","-n",package+"/.MainActivity")
-    time.sleep(8)
-    nodes=ui(a.output,"home")
-    assert any("RIVOTALK" in n.get("text","") for n in nodes), "App did not show radio UI"
+    adb("logcat","-c")
+    nodes=[]
+    launch_outputs=[]
+    for attempt in range(1,4):
+        adb("shell","am","force-stop",package)
+        result=adb("shell","am","start","-W","-n",package+"/.MainActivity")
+        launch_outputs.append(result)
+        print("RIVO14_LAUNCH_"+str(attempt)+"="+result[:700],flush=True)
+        time.sleep(7)
+        nodes=ui(a.output,"home")
+        if any("RIVOTALK" in n.get("text","") for n in nodes):
+            break
+        time.sleep(2)
+    else:
+        all_logs=adb("logcat","-d","-t","2000",timeout=35)
+        (a.output/"android-runtime.log").write_text(all_logs)
+        lines=all_logs.splitlines()
+        hits=[i for i,line in enumerate(lines) if
+            ("FATAL EXCEPTION" in line or "Process: "+package in line or
+             "Unable to start activity" in line or "NoClassDefFoundError" in line or
+             "ClassNotFoundException" in line or "NoSuchMethodError" in line)]
+        blocks=[]
+        for i in hits[-8:]:
+            blocks.extend(lines[max(0,i-2):min(len(lines),i+22)])
+        print("RIVO14_APP_LAUNCH_DIAGNOSTIC="+
+              "\\n".join(blocks)[-11000:],flush=True)
+        raise RuntimeError("RivoTalk alpha14 did not show radio UI. AndroidRuntime diagnostics archived.")
     help_keys=[n for n in nodes if "Help and quick start".casefold() in (
         n.get("text","")+" "+n.get("content-desc","")).casefold()]
     assert help_keys, "Hardware Help button not accessible"
