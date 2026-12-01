@@ -1,0 +1,78 @@
+name: RivoTalk alpha14 — publish six polished screenshots from verified real captures
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivotalk-014-marketing-upload-captured.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: google-play-com.ribhlab.rivotalk
+  cancel-in-progress: false
+jobs:
+  render-and-publish:
+    runs-on: ubuntu-24.04
+    environment: play-production
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      PYTHONPATH: tools/play-publisher
+      SOURCE: /tmp/rivotalk14-recorded/rivotalk14-native
+      OUTPUT: /tmp/rivotalk14-new-store-photos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Install Play publisher and image compositor dependencies
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m py_compile tools/play-publisher/rivotalk_014_store_capture.py
+          python -m py_compile tools/play-publisher/rivotalk_014_marketing.py
+          python -m py_compile tools/play-publisher/rivotalk_014_publish_marketing.py
+      - name: Recover six authentic alpha14 native captures from this repository's workflow run
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rivotalk14-recorded
+          gh run download 46713071364 --repo ribhlab/ribhlab.github.io \
+            --name RivoTalk-alpha14-six-native-and-marketing-screenshots \
+            --dir /tmp/rivotalk14-recorded
+          test -s "$SOURCE/identity.json"
+          python tools/play-publisher/rivotalk_014_store_capture.py --out "$SOURCE"
+          echo 'RIVOTALK_ALPHA14_SIX_GENUINE_NATIVE_CAPTURES_RESTORED=TRUE'
+      - name: Design six attractive real-phone screenshots with truthful crop away from ad slot
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivotalk_014_marketing.py --native "$SOURCE" --out "$OUTPUT"
+          python tools/play-publisher/rivotalk_014_marketing.py --native "$SOURCE" --out "$OUTPUT" --verify
+          python tools/play-publisher/rivotalk_014_publish_marketing.py --source "$OUTPUT"
+      - name: Archive the final six 1080x1920 store marketing images
+        uses: actions/upload-artifact@v4
+        with:
+          name: RivoTalk-alpha14-6-new-attractive-Play-store-photos
+          path: /tmp/rivotalk14-new-store-photos/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish ONLY six en-US phone screenshots on Play Store
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivotalk_014_publish_marketing.py --source "$OUTPUT" --publish
+      - name: Independently verify Play accepted six images
+        run: |
+          python - <<'PY'
+          from googleapiclient.discovery import build
+          from publish import get_credentials
+          pkg='com.ribhlab.rivotalk'
+          api=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          edit=api.insert(packageName=pkg,body={}).execute()['id']
+          params={'packageName':pkg,'editId':edit}
+          try:
+              images=api.images().list(**params,language='en-US',
+                           imageType='phoneScreenshots').execute().get('images',[])
+              print('RIVOTALK14_NEW_MARKETING_SCREENSHOTS_VISIBLE_IN_PLAY='+str(len(images)),flush=True)
+              assert len(images)==6, 'Play does not show the six newly published phone images'
+          finally: api.delete(**params).execute()
+          PY
