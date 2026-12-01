@@ -215,7 +215,7 @@ def capture(apk: Path, out: Path):
     actual_screen(out, "phone-08-export.png", "editor-export", "Export")
 
     info = android.adb("shell", "dumpsys", "package", PACKAGE)
-    if not re.search(r"\bversionCode=29\b", info) or not re.search(r"\bversionName=0\.4\.14\b", info):
+    if not re.search(rf"\bversionCode={CODE}\b", info) or not re.search(rf"\bversionName={re.escape(VERSION)}\b", info):
         raise RuntimeError("Installed actual RivoCaption package/version changed")
 
     hashes = {name: android.verify_image(out / name) for name, _, _ in PHONE}
