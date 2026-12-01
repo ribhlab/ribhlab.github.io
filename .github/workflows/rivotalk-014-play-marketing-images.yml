@@ -1,0 +1,104 @@
+name: RivoTalk alpha14 - six polished real Play screenshots (no visible ad dock)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivotalk-014-play-marketing-images.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.ribhlab.rivotalk
+  cancel-in-progress: false
+jobs:
+  capture-compose-and-publish:
+    runs-on: ubuntu-24.04
+    environment: play-production
+    timeout-minutes: 65
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      PYTHONPATH: tools/play-publisher
+      SOURCE: /tmp/rivotalk14-native
+      OUTPUT: /tmp/rivotalk14-play-marketing
+      APK_DIR: /tmp/rivotalk14-signed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Validate exact package, capture scripts and publishing credentials
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m py_compile tools/play-publisher/rivotalk_014_store_capture.py
+          python -m py_compile tools/play-publisher/rivotalk_014_marketing.py
+          python -m py_compile tools/play-publisher/rivotalk_014_publish_marketing.py
+      - name: Download and verify authentic signed RivoTalk alpha14 APK
+        run: |
+          set -euo pipefail
+          mkdir -p "$APK_DIR"
+          gh release download rivotalk-alpha14-r8-workdb-fixed-signed --repo univcours/ribhlab --dir "$APK_DIR"
+          cd "$APK_DIR"
+          sha256sum -c SHA256SUMS.txt
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$TOOLS/apksigner" verify --print-certs RivoTalk-0.1.0-alpha14-RivoScan-SIGNED.apk | grep -Fi 'e9b3e2779575ba08a91372fc3885eba01dd3e73e'
+          "$TOOLS/aapt" dump badging RivoTalk-0.1.0-alpha14-RivoScan-SIGNED.apk | grep -F "name='com.ribhlab.rivotalk' versionCode='14' versionName='0.1.0-alpha14'"
+      - name: Enable native emulator acceleration
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capture six fresh real alpha14 Android UI screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          ram-size: 3072M
+          disk-size: 2048M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 2048 -no-metrics
+          disable-animations: true
+          script: python tools/play-publisher/rivotalk_014_store_capture.py --apk "$APK_DIR/RivoTalk-0.1.0-alpha14-RivoScan-SIGNED.apk" --out "$SOURCE"
+      - name: Compose six branded truthfully cropped Play screenshot designs
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivotalk_014_store_capture.py --out "$SOURCE"
+          python tools/play-publisher/rivotalk_014_marketing.py --native "$SOURCE" --out "$OUTPUT"
+          python tools/play-publisher/rivotalk_014_marketing.py --native "$SOURCE" --out "$OUTPUT" --verify
+          python tools/play-publisher/rivotalk_014_publish_marketing.py --source "$OUTPUT"
+      - name: Archive genuine screenshots and complete Play image designs for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RivoTalk-alpha14-six-native-and-marketing-screenshots
+          path: |
+            /tmp/rivotalk14-native/
+            /tmp/rivotalk14-play-marketing/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Publish ONLY six English phone screenshots to Play Store
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivotalk_014_publish_marketing.py --source "$OUTPUT" --publish
+      - name: Verify accepted Google Play images without changes
+        run: |
+          python - <<'PY'
+          from googleapiclient.discovery import build
+          from publish import get_credentials
+          pkg='com.ribhlab.rivotalk'
+          api=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=api.insert(packageName=pkg,body={}).execute()['id']
+          kw={'packageName':pkg,'editId':eid}
+          try:
+              imgs=api.images().list(**kw,language='en-US',imageType='phoneScreenshots').execute().get('images',[])
+              print('RIVOTALK14_NEW_PLAY_SCREENSHOT_COUNT='+str(len(imgs)),flush=True)
+              assert len(imgs)==6,'Store has wrong number of screenshots'
+          finally:
+              api.delete(**kw).execute()
+          PY
