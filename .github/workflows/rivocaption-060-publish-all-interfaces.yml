@@ -10,9 +10,10 @@ permissions:
   contents: write
 concurrency:
   group: google-play-com.rivocaption.editor
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   capture-audit-publish:
+    if: false # User clarified target is version 0.4.15 (29), not 0.4.14 (28).
     runs-on: ubuntu-24.04
     environment: play-testing
     timeout-minutes: 75
