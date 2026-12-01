@@ -90,7 +90,7 @@ def replace_images(src: Path, groups: dict[str, list[str]]) -> dict:
         print("PLAY_IMAGE_TARGET_LOCALES=" + json.dumps(locales), flush=True)
         for locale in locales:
             for kind, names in groups.items():
-                edits.images().deleteall(**common, language=locale, imageType=kind).execute()
+                edits.images().deleteall(**common, language=locale, imageType=kind).execute(num_retries=6)
                 for filename in names:
                     uploaded = edits.images().upload(
                         **common, language=locale, imageType=kind,
@@ -102,11 +102,11 @@ def replace_images(src: Path, groups: dict[str, list[str]]) -> dict:
                         raise RuntimeError("Google Play did not confirm " + locale + "/" + filename)
                 stored = edits.images().list(
                     **common, language=locale, imageType=kind
-                ).execute().get("images", [])
+                ).execute(num_retries=6).get("images", [])
                 if len(stored) != len(names):
                     raise RuntimeError("Mismatched Play images: " + locale + "/" + kind)
                 print("STORED=" + locale + " " + kind + " " + str(len(stored)), flush=True)
-        edits.validate(**common).execute()
+        edits.validate(**common).execute(num_retries=6)
         edits.commit(**common).execute()
         committed = True
         return {"package": PACKAGE, "versionCode": VERSION_CODE,
@@ -115,7 +115,7 @@ def replace_images(src: Path, groups: dict[str, list[str]]) -> dict:
     finally:
         if not committed:
             try:
-                edits.delete(**common).execute()
+                edits.delete(**common).execute(num_retries=3)
             except Exception:
                 print("Warning: uncommitted images edit cleanup unsuccessful", flush=True)
 
