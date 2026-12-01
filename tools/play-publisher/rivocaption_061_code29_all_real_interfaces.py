@@ -130,7 +130,21 @@ def capture(apk: Path, out: Path):
                 PACKAGE + "/com.rivocaption.editor.MainActivity")
     time.sleep(12)
 
-    home_nodes = actual_screen(out, "phone-01-home.png", "home", "Your creative studio")
+    home_nodes = None
+    for attempt in range(4):
+        nodes = ui_dump(out, "home")
+        if "Your creative studio" in text_of(nodes):
+            home_nodes = nodes
+            break
+        if "isn't responding" in text_of(nodes) or "not responding" in text_of(nodes):
+            android.tap(nodes, "Wait")
+        android.adb("shell", "am", "force-stop", PACKAGE)
+        android.adb("shell", "am", "start", "-W", "-n",
+                    PACKAGE + "/com.rivocaption.editor.MainActivity")
+        time.sleep(10)
+    if home_nodes is None:
+        raise RuntimeError("Cannot recover genuine RivoCaption code29 home from emulator launcher")
+    android.screenshot(out, "phone-01-home.png")
     if not android.tap(home_nodes, "Studio settings"):
         raise RuntimeError("Settings button not reachable")
     time.sleep(2)
