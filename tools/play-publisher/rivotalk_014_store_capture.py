@@ -78,7 +78,7 @@ def start(apk:Path,out:Path):
 
     old.adb("shell","input","swipe","520","1440","520","500","550")
     time.sleep(2)
-    view(out,"fresh14-audio",("Phone loudspeaker","Phone earpiece","Privacy","Diagnostics"))
+    view(out,"fresh14-audio",("Phone earpiece","Privacy","Diagnostics"))
     old.shot(out,FILES["audio"],"audio")
 
     tap(out,"open-privacy",("Privacy",),scroll=2)
