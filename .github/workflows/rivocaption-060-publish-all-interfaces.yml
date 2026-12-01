@@ -1,0 +1,112 @@
+name: RivoCaption 0.4.14 - all 8 authentic Android UI screens on Google Play
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/rivocaption-060-publish-all-interfaces.yml
+      - tools/play-publisher/rivocaption_060_all_real_interfaces.py
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: google-play-com.rivocaption.editor
+  cancel-in-progress: false
+jobs:
+  capture-audit-publish:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare the original successful screenshot and Play publisher
+        run: |
+          set -euo pipefail
+          python -m pip install -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m py_compile tools/play-publisher/rivocaption_060_all_real_interfaces.py
+          command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+      - name: Obtain and rigorously verify original signed production APK code 28
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rc060-signed /tmp/rc060-real
+          gh release download rivocaption-v0.4.14-code28-original-key-signed \
+            --repo univcours/ribhlab --dir /tmp/rc060-signed
+          (cd /tmp/rc060-signed && sha256sum --check SHA256SUMS.txt)
+          grep -Fx 'SOURCE_BUILD_COMMIT=eec59d19509005f112202c6477f156d9c1836543' \
+            /tmp/rc060-signed/SOURCE-IDENTITY-054.txt
+          grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' \
+            /tmp/rc060-signed/SOURCE-IDENTITY-054.txt
+          APK=/tmp/rc060-signed/RivoCaption-0.4.14-ORIGINAL-KEY-SIGNED.apk
+          test -s "$APK"
+          echo '100dc9bcd8d040d7ef913979e492cf950c7a3ff1e98da8ee1a482dc9ad906875  /tmp/rc060-signed/RivoCaption-0.4.14-ORIGINAL-KEY-SIGNED.apk' | sha256sum -c -
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -r | head -1)"
+          "$SDKMANAGER" --install 'build-tools;36.0.0'
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$TOOLS/aapt" dump badging "$APK" |
+            grep -F "package: name='com.rivocaption.editor' versionCode='28' versionName='0.4.14'"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" > /tmp/rc060-signed/certificate.txt
+          grep -Fqi 'e9b3e2779575ba08a91372fc3885eba01dd3e73e' /tmp/rc060-signed/certificate.txt
+      - name: Enable hardware acceleration for real Android emulator
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Use authentic installed app to capture ALL core user interfaces
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          ram-size: 3072M
+          disk-size: 2048M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 2048 -no-metrics
+          disable-animations: true
+          script: python tools/play-publisher/rivocaption_060_all_real_interfaces.py --source /tmp/rc060-real --apk /tmp/rc060-signed/RivoCaption-0.4.14-ORIGINAL-KEY-SIGNED.apk
+      - name: Preserve raw evidence even if an Android UI check fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rivocaption-code28-all-real-interfaces
+          path: |
+            /tmp/rc060-real/*.png
+            /tmp/rc060-real/*.xml
+            /tmp/rc060-real/identity.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Audit all eight genuine Play screenshots before any store changes
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivocaption_060_all_real_interfaces.py --source /tmp/rc060-real
+      - name: Archive original captured app screens in GitHub for review
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rivocaption-code28-all-real-interfaces-${{ github.run_id }}
+          name: RivoCaption 0.4.14 - eight real Android UI screenshots
+          prerelease: true
+          fail_on_unmatched_files: true
+          files: |
+            /tmp/rc060-real/phone-*.png
+            /tmp/rc060-real/extra-*.png
+            /tmp/rc060-real/*.xml
+            /tmp/rc060-real/identity.json
+      - name: Replace existing Play listing screenshots in every locale using proven publisher
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/rivocaption_060_all_real_interfaces.py \
+            --source /tmp/rc060-real --apply \
+            --confirm PUBLISH_EIGHT_REAL_RIVOCAPTION_CODE28_INTERFACES
+          echo 'EIGHT_REAL_RIVOCAPTION_0_4_14_PLAY_SCREENSHOTS_COMMITTED=TRUE' }} "$GITHUB_STEP_SUMMARY"
