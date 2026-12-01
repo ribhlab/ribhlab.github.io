@@ -1,5 +1,9 @@
 name: RivoCaption 0.4.15 code29 — verified Google Play Production publisher
 on:
+  push:
+    branches: [main]
+    paths:
+      - tools/play-publisher/rivocaption-code29-production-ready.txt
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,7 +43,7 @@ jobs:
           grep -Fx 'PACKAGE=com.rivocaption.editor' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Fx 'VERSION_NAME=0.4.15' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Fx 'VERSION_CODE=29' candidate-055/SOURCE-IDENTITY-055.txt
-          grep -Fx 'SOURCE_BUILD_COMMIT=bcdba974805f4408559b89c8053ce671bf107ab1' candidate-055/SOURCE-IDENTITY-055.txt
+          grep -Fx 'SOURCE_BUILD_COMMIT=9118f8305f561bb0a71843c95fc2618c635534de' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Eq '^UNSIGNED_AAB_SHA256=[0-9a-f]{64}$' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Fx 'LOCAL_UNIT_TESTS=67' candidate-055/SOURCE-IDENTITY-055.txt
           grep -Fx 'STRICT_UI_LANGUAGES=14' candidate-055/SOURCE-IDENTITY-055.txt
@@ -99,7 +103,7 @@ jobs:
             --package com.rivocaption.editor \
             --track production --status completed \
             --name 'RivoCaption 0.4.15 (29)' \
-            --notes 'Enabled R8 DEX code optimization and obfuscation, updated edge-to-edge compatibility with proper system bar insets. Original transcription features and AdMob retained.' \
+            --notes 'Professional responsive Material 3 Expressive editor with 48dp buttons, accurate texture video previews, live captions, R8 DEX optimization and edge-to-edge insets. Original speech engines and AdMob retained.' \
             --language en-US --confirm-production PUBLISH
       - name: Verify final committed Play Production state
         shell: bash
