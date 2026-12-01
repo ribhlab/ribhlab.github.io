@@ -1,0 +1,70 @@
+name: RibhLab free Google Play growth audit — all owned apps (read-only)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ribhlab-free-growth-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 18
+    env:
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      PYTHONPATH: tools/play-publisher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install -q -r tools/play-publisher/requirements.txt
+      - name: Read every known RibhLab app store listing, localizations and production track
+        run: |
+          python - <<'PY'
+          import json
+          from googleapiclient.discovery import build
+          from publish import get_credentials
+          names=[
+            'com.ribhlab.rivotalk',
+            'com.ribhlab.rivoscan',
+            'com.ribhlab.rivonfc',
+            'com.ribhlab.ribhmeasure',
+            'com.rivocaption.editor',
+            'com.novagrid.cosmicpuzzle',
+            'com.ribhlab.rivosticker',
+            'com.ribhlab.tradingview',
+          ]
+          api=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          for pkg in names:
+            e=None
+            try:
+              e=api.insert(packageName=pkg,body={}).execute()['id']
+              kw={'packageName':pkg,'editId':e}
+              listings=api.listings().list(**kw).execute().get('listings',[])
+              tracks=api.tracks().list(**kw).execute().get('tracks',[])
+              live=[{'track':t.get('track'),
+                     'releases':[{'codes':r.get('versionCodes',[]),'status':r.get('status','')} for r in t.get('releases',[])]}
+                    for t in tracks if t.get('releases')]
+              images={}
+              for item in listings:
+                lang=item.get('language')
+                if lang in ['en-US','fr-FR','fr','ar','es-ES']:
+                  try:
+                    images[lang]=len(api.images().list(**kw,language=lang,imageType='phoneScreenshots').execute().get('images',[]))
+                  except Exception:images[lang]=-1
+              print('RIBHLAB_PLAY_APP_AUDIT='+json.dumps({
+                'package':pkg,
+                'listings':[{'language':x.get('language'),'title':x.get('title'),
+                            'shortDescription':x.get('shortDescription',''),
+                            'fullDescriptionPreview':x.get('fullDescription','')[:700],
+                            'fullDescriptionLength':len(x.get('fullDescription',''))}
+                           for x in listings],
+                'screenshots':images,'activeTracks':live},ensure_ascii=False,sort_keys=True),flush=True)
+            except Exception as ex:
+              print('RIBHLAB_PLAY_APP_AUDIT_ERROR='+json.dumps({'package':pkg,'error':str(ex)[:220]}),flush=True)
+            finally:
+              if e:
+                try:api.delete(packageName=pkg,editId=e).execute()
+                except Exception:pass
+          PY
