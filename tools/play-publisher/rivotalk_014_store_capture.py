@@ -110,7 +110,7 @@ def verify(out:Path):
     if metadata.get("versionCode")!=14 or metadata.get("package")!=PACKAGE:
         raise RuntimeError("Wrong alpha14 screenshot identity")
     for name,filename in FILES.items():
-        if not (out/("fresh14-"+name+".xml")).is_file():
+        if not (out/("fresh14-"+("home" if name=="radio" else name)+".xml")).is_file():
             raise RuntimeError("Missing original device hierarchy: "+name)
         if metadata["nativeSHA256"].get(name)!=old.verify_png(out/filename):
             raise RuntimeError("Native screenshot mismatch: "+filename)
