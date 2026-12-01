@@ -1,0 +1,5 @@
+RivoCaption Studio 0.4.15 code29
+Original signing run: https://github.com/univcours/ribhlab/actions/runs/46553385834
+Source commit: 9118f8305f561bb0a71843c95fc2618c635534de
+Signed GitHub release: rivocaption-v0.4.15-code29-original-key-signed
+Ready for strictly verified RIBHLAB PUBLISHER production workflow.
