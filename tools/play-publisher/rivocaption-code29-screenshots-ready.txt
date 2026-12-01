@@ -1,0 +1,3 @@
+RivoCaption Studio 0.4.15 (29) Production API confirmation: https://github.com/ribhlab/ribhlab.github.io/actions/runs/46553770659
+Original-key signed APK: https://github.com/univcours/ribhlab/releases/tag/rivocaption-v0.4.15-code29-original-key-signed
+Capture real application screens, audit quality and upload 8 phone screenshots per locale; archive additional windows.
