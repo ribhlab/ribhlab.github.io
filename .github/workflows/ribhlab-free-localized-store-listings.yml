@@ -1,0 +1,54 @@
+name: RibhLab free Play Store French and Arabic SEO localizations
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ribhlab-free-localized-store-listings.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ribhlab-free-play-language-localizations
+  cancel-in-progress: false
+jobs:
+  add-missing-free-languages:
+    runs-on: ubuntu-24.04
+    environment: play-production
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [com.ribhlab.rivotalk, com.ribhlab.ribhmeasure]
+    env:
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      PYTHONPATH: tools/play-publisher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Validate translation content and install publisher
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt
+          python -m py_compile tools/play-publisher/ribhlab_free_localizations.py
+          python tools/play-publisher/ribhlab_free_localizations.py --package "${{ matrix.package }}"
+      - name: Submit only missing French/Arabic store text to Play (no cost)
+        run: |
+          set -euo pipefail
+          python tools/play-publisher/ribhlab_free_localizations.py --package "${{ matrix.package }}" --apply
+      - name: Read back new listing languages in a new read-only Play edit
+        run: |
+          python - <<'PY'
+          import os,json
+          from googleapiclient.discovery import build
+          from publish import get_credentials
+          pkg="${{ matrix.package }}"
+          api=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=api.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              listings=api.listings().list(packageName=pkg,editId=eid).execute().get('listings',[])
+              lang={x['language'] for x in listings}
+              print('RIBHLAB_PLAY_FREE_LOCALES_VERIFIED='+json.dumps({'package':pkg,'languages':sorted(lang)},ensure_ascii=False),flush=True)
+              assert {'en-US','fr-FR','ar'}<=lang
+          finally:api.delete(packageName=pkg,editId=eid).execute()
+          PY
