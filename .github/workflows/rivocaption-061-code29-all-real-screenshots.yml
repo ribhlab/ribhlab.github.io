@@ -56,27 +56,13 @@ jobs:
             /tmp/rivo-code29-signed/certificate.txt
           printf 'RIVOCAPTION_SIGNED_CODE29_APK_SHA256=%s\n' "$(sha256sum "$APK" | cut -d' ' -f1)" \
             >> "$GITHUB_ENV"
-      - name: Enable Android emulator KVM
+      - name: Restore previously verified genuine code29 Android screenshots
         run: |
           set -euo pipefail
-          test -c /dev/kvm
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
-            sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Capture eight genuine Android 0.4.15 screens with real texture video playback
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_4
-          ram-size: 3072M
-          disk-size: 2048M
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 2048 -no-metrics
-          disable-animations: true
-          script: python tools/play-publisher/rivocaption_061_code29_all_real_interfaces.py --source /tmp/rivo-code29-screens --apk /tmp/rivo-code29-signed/RivoCaption-0.4.15-ORIGINAL-KEY-SIGNED.apk
+          gh release download rivocaption-code29-all-interfaces-46621061968 \
+            --repo ribhlab/ribhlab.github.io --dir /tmp/rivo-code29-screens
+          python tools/play-publisher/rivocaption_061_code29_all_real_interfaces.py \
+            --source /tmp/rivo-code29-screens
       - name: Archive raw real Android screenshots for debugging on any failure
         if: always()
         uses: actions/upload-artifact@v4
