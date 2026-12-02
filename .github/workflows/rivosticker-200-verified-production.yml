@@ -1,0 +1,212 @@
+name: RivoSticker 2.0.0 code9 — verified Google Play Production publisher
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivosticker-200-verified-production.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.ribhlab.rivosticker
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 105
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Prepare existing native RibhLab publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m py_compile tools/play-publisher/publish.py
+      - name: Download and verify exact signed code9 candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 360); do
+            if gh release view rivosticker-v2.0.0-signed --repo univcours/ribhlab --json assets --jq '.assets[] | select(.name=="RivoSticker-2.0.0-RivoScan-SIGNED.aab") | .name' | grep -Fx 'RivoSticker-2.0.0-RivoScan-SIGNED.aab'; then break; fi
+            if [ "$i" = 360 ]; then echo 'Verified signed AAB not available'; exit 1; fi
+            sleep 10
+          done
+          mkdir -p candidate-200
+          gh release download rivosticker-v2.0.0-signed \
+            --repo univcours/ribhlab --dir candidate-200
+          test -s candidate-200/RivoSticker-2.0.0-RivoScan-SIGNED.aab
+          (cd candidate-200 && sha256sum --check SHA256SUMS.txt)
+          grep -Fx 'PACKAGE=com.ribhlab.rivosticker' candidate-200/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_NAME=2.0.0' candidate-200/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_CODE=9' candidate-200/SOURCE-IDENTITY.txt
+          grep -Fx 'SOURCE_BUILD_COMMIT=b8f0cd18111768eff5663d3db349342df06ee406' candidate-200/SOURCE-IDENTITY.txt
+          grep -Eq '^UNSIGNED_AAB_SHA256=[0-9a-f]{64}$' candidate-200/SOURCE-IDENTITY.txt
+          grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' candidate-200/SOURCE-IDENTITY.txt
+          jarsigner -verify candidate-200/RivoSticker-2.0.0-RivoScan-SIGNED.aab > "$RUNNER_TEMP/code9verify.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/code9verify.txt"
+          keytool -printcert -jarfile candidate-200/RivoSticker-2.0.0-RivoScan-SIGNED.aab | \
+            grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+      - name: Download and validate six real-device store screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p store-200
+          gh release download rivosticker-v2.0.0-media --repo univcours/ribhlab --dir store-200 --pattern '*.png'
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          from PIL import Image
+          expected={
+              '01-home.png':'ef9e9ef059ce30fac2a164d4da2ba8be5d484e7cb32610a1ffaed0eb2860fe18',
+              '02-explore.png':'515df8bada6a5357d2e21be0acbf71b2e8db40e309c0f5c1d9fe55cc48b9297d',
+              '03-text-studio.png':'cf85f7a2b50fc9c0879e25a4857175effff977f17ebf84fedcfe09dae9205909',
+              '04-photo-studio.png':'c5a7132cf4c4c2c1856336bec29c960662033b54a4500493bb256ad0fc065278',
+              '05-gallery.png':'6be893518f99dc82f0fcdf617db68bf9339c2dd22db090c06279573c0ff8b14b',
+              '06-packs.png':'5cd99e829fd081eed708e4bf9497cb06e1b371d44c3cbf7f60080b0361cb5412'}
+          for name,digest in expected.items():
+              p=Path('store-200')/name
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==digest
+              with Image.open(p) as im:
+                  assert im.size==(1440,2880) and im.mode=='RGB'
+                  im.verify()
+          print('Six authentic phone screenshots verified')
+          PY
+      - name: Preflight existing production and registered version codes
+        shell: bash
+        id: preflight
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,os,sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.ribhlab.rivosticker'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              params=dict(packageName=pkg,editId=eid)
+              tracks=edits.tracks().list(**params).execute().get('tracks',[])
+              current=[dict(track=t.get('track'),status=r.get('status'),codes=[str(v) for v in r.get('versionCodes',[])])
+                       for t in tracks for r in t.get('releases',[])]
+              bundles=[str(b.get('versionCode')) for b in edits.bundles().list(**params).execute().get('bundles',[])]
+              print('RIVOSTICKER_CODE9_PREFLIGHT_TRACKS='+json.dumps(current))
+              print('RIVOSTICKER_CODE9_PREFLIGHT_BUNDLES='+json.dumps(bundles))
+              prod=[r for r in current if r['track']=='production']
+              if any(r['status']!='completed' or len(r['codes'])!=1 for r in prod):
+                  raise RuntimeError('Existing production draft, staged or multi-version release; refuse to replace')
+              if any(int(v)>9 for r in current for v in r['codes']) or any(int(v)>9 for v in bundles):
+                  raise RuntimeError('Play already has a newer code than 9; refuse stale publish')
+              if any('9' in r['codes'] and r['track']!='production' for r in current):
+                  raise RuntimeError('Code9 already in a non-production track; avoid duplicate')
+              if any('9' in r['codes'] for r in prod):
+                  print('RIVOSTICKER_CODE9_ALREADY_PRODUCTION=TRUE')
+                  skip='true'
+              else:
+                  if '9' in bundles:
+                      raise RuntimeError('Code9 already registered in Play library; do not reupload the same versionCode')
+                  skip='false'
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('skip_publish='+skip+'\n')
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+      - name: Publish original-key verified code9 through existing native publisher
+        if: steps.preflight.outputs.skip_publish != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -u - <<'PY'
+          import sys, json, hashlib
+          from pathlib import Path
+          import httplib2
+          from google_auth_httplib2 import AuthorizedHttp
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaFileUpload
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials, build_parser, validate, get_target_track, build_releases
+
+          args=build_parser().parse_args([
+              '--aab','candidate-200/RivoSticker-2.0.0-RivoScan-SIGNED.aab',
+              '--package','com.ribhlab.rivosticker','--track','production',
+              '--status','completed','--name','RivoSticker 2.0.0 (9)',
+              '--notes','Video-to-animated-WebP studio with trimming, crop shapes, speed and loops. Explore original offline reactions and create personalized reaction packs. Compact interface, improved text placement, custom fonts and sticker organization.',
+              '--language','en-US','--confirm-production','PUBLISH'])
+          aab=validate(args)
+          expected=next(line.split()[0] for line in Path('candidate-200/SHA256SUMS.txt').read_text().splitlines() if line.split()[-1].endswith('RivoSticker-2.0.0-RivoScan-SIGNED.aab'))
+          with aab.open('rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest()==expected
+          # Existing RibhLab publisher helpers + proven RivoSticker 1.0.5 transport.
+          transport=httplib2.Http(timeout=300)
+          transport.redirect_codes=transport.redirect_codes-{308}
+          edits=build('androidpublisher','v3',http=AuthorizedHttp(get_credentials(),http=transport),cache_discovery=False).edits()
+          eid=edits.insert(packageName=args.package,body={}).execute()['id']
+          kw=dict(packageName=args.package,editId=eid)
+          committed=False
+          try:
+              target,existing=get_target_track(edits,args.package,eid,args.track)
+              assert target=='production' and len(existing)==1
+              assert existing[0].get('status')=='completed'
+              assert list(map(str,existing[0].get('versionCodes',[]))) in (['6'],['7'],['8'])
+              tracks=edits.tracks().list(**kw).execute().get('tracks',[])
+              bundles=edits.bundles().list(**kw).execute().get('bundles',[])
+              assert all(int(v)<9 for t in tracks for r in t.get('releases',[]) for v in r.get('versionCodes',[]))
+              assert all(int(b['versionCode'])<9 for b in bundles)
+              media=MediaFileUpload(str(aab),mimetype='application/octet-stream',resumable=True,chunksize=8*1024*1024)
+              request=edits.bundles().upload(**kw,media_body=media)
+              response=None
+              while response is None:
+                  progress,response=request.next_chunk(num_retries=4)
+                  if progress:
+                      print('RIVOSTICKER_CODE9_UPLOAD_PERCENT='+str(round(progress.progress()*100)),flush=True)
+              assert str(response.get('versionCode'))=='9'
+              print('RIVOSTICKER_CODE9_AAB_UPLOAD_VERIFIED=TRUE',flush=True)
+              releases=build_releases(args,'9',existing)
+              edits.tracks().update(**kw,track=target,body={'track':target,'releases':releases}).execute()
+              # Replace only English phone screenshots, leave icon, graphics and other languages intact.
+              existing_locales=[x['language'] for x in edits.listings().list(**kw).execute().get('listings',[])]
+              assert 'en-US' in existing_locales
+              edits.images().deleteall(**kw,language='en-US',imageType='phoneScreenshots').execute()
+              for name in ['01-home.png','02-explore.png','03-text-studio.png','04-photo-studio.png','05-gallery.png','06-packs.png']:
+                  edits.images().upload(**kw,language='en-US',imageType='phoneScreenshots',
+                      media_body=MediaFileUpload('store-200/'+name,mimetype='image/png',resumable=False)).execute(num_retries=3)
+              assert len(edits.images().list(**kw,language='en-US',imageType='phoneScreenshots').execute().get('images',[]))==6
+              print('RIVOSTICKER_CODE9_SIX_SCREENSHOTS_VERIFIED=TRUE',flush=True)
+              edits.validate(**kw).execute()
+              result=edits.commit(**kw,changesNotSentForReview=False,changesInReviewBehavior='ERROR_IF_IN_REVIEW').execute()
+              committed=True
+              print('RIVOSTICKER_CODE9_PRODUCTION_COMMITTED='+json.dumps({'package':args.package,'versionCode':9,'status':'completed','track':target,'editId':result.get('id')}),flush=True)
+          finally:
+              if not committed:
+                  try: edits.delete(**kw).execute()
+                  except Exception: print('Uncommitted edit cleanup failed',file=sys.stderr,flush=True)
+          PY
+      - name: Verify final committed Play Production state
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.ribhlab.rivosticker'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              r=edits.tracks().get(packageName=pkg,editId=eid,track='production').execute()
+              releases=r.get('releases',[])
+              print('RIVOSTICKER_CODE9_PLAY_PRODUCTION_API='+json.dumps(releases))
+              assert any(x.get('status')=='completed' and '9' in [str(v) for v in x.get('versionCodes',[])] for x in releases), 'Code9 absent from completed production track'
+              assert len(edits.images().list(packageName=pkg,editId=eid,language='en-US',imageType='phoneScreenshots').execute().get('images',[]))==6
+              print('RIVOSTICKER_CODE9_LISTED_ON_PRODUCTION_AND_SIX_SCREENSHOTS=TRUE')
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+          echo 'Production API lists code9 completed. Google Play storefront rollout / user availability remain separate.' >> "$GITHUB_STEP_SUMMARY"
