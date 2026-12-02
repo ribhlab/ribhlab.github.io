@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p signed store
-          gh release download rivosticker-v2.0.3-code12-original-key-signed --repo "$GITHUB_REPOSITORY" --dir signed
+          gh release download rivosticker-v2.0.3-code12-original-key-signed --repo univcours/ribhlab --dir signed
           gh release download rivosticker-v2.0.3-code12-native-media --repo "$GITHUB_REPOSITORY" --dir store --pattern '*.png' --pattern 'MANIFEST.json'
           test -s signed/RivoSticker-2.0.3-code12-ORIGINAL-KEY-SIGNED.aab
           (cd signed && sha256sum --check SHA256SUMS.txt)
