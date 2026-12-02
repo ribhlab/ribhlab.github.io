@@ -61,12 +61,15 @@ jobs:
           mkdir -p store-057
           gh release download rivocaption-v0.4.16-code30-eight-real-screens --repo univcours/ribhlab --dir store-057
           python - <<'PY'
-          import sys
+          import sys,json,os
           from pathlib import Path
           sys.path.insert(0,'tools/play-publisher')
           from publish import verify_phone_gallery
           screens=verify_phone_gallery(Path('store-057'))
           assert len(screens)==8
+          identity=json.loads((Path('store-057')/'marketing-identity.json').read_text('utf-8'))
+          assert identity.get('source_commit')==os.environ['SOURCE_COMMIT'], 'Gallery source commit differs from signed AAB'
+          assert int(identity.get('ci_run_id',0))>0, 'No verified Android CI capture run'
           print('EIGHT_AD_FREE_NATIVE_ANDROID_FRAMES_VERIFIED=TRUE',flush=True)
           PY
       - name: Check existing Google Play state BEFORE any bundle/media upload
