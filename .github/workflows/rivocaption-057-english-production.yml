@@ -1,0 +1,149 @@
+name: RivoCaption 0.4.16 (30) - publish signed AAB and English Play imagery
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/rivocaption-057-english-production.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.rivocaption.editor
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 85
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      RIVOCAPTION_APPROVED_CODE30: PUBLISH
+    steps:
+      - name: Checkout RibhLab Publisher
+        uses: actions/checkout@v4
+      - name: Configure Python and Java
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install publisher and run its safety checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m py_compile tools/play-publisher/publish.py tools/play-publisher/rivocaption_057_english_production.py
+          python -m unittest discover -s tools/play-publisher -p 'test_publish.py'
+      - name: Retrieve verified signed AAB from original-key signer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p candidate-057
+          gh release download rivocaption-v0.4.16-code30-original-key-signed \
+            --repo univcours/ribhlab --dir candidate-057
+          (cd candidate-057 && sha256sum -c SHA256SUMS.txt)
+          test -s candidate-057/RivoCaption-0.4.16-code30-ORIGINAL-KEY-SIGNED.aab
+          grep -Fx 'PACKAGE=com.rivocaption.editor' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'VERSION_NAME=0.4.16' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'VERSION_CODE=30' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'SOURCE_COMMIT=a9d636755a221b30ae1d7394bdde6df585f2ab5d' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'CI_COMPILE_UNIT_LINT_R8=PASS' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'MINIFIED_TRANSLATOR_FACTORY_SMOKE=PASS' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'GENUINE_SCREENSHOT_QA=PASS' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'AAB_JARSIGNER_VERIFIED=TRUE' candidate-057/RELEASE-IDENTITY.txt
+          AAB=candidate-057/RivoCaption-0.4.16-code30-ORIGINAL-KEY-SIGNED.aab
+          jarsigner -verify "$AAB" > "$RUNNER_TEMP/aab-signature.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/aab-signature.txt"
+          keytool -printcert -jarfile "$AAB" |
+            grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+          echo 'CODE30_ORIGINAL_KEY_BUNDLE_CHECK=PASS'
+      - name: Retrieve English screenshot artwork and verify provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p incoming-english-057 store-english-057
+          gh release download rivocaption-v0.4.16-code30-unsigned-verified \
+            --repo univcours/ribhlab \
+            --pattern 'RivoCaption-057-English-Store-Images.zip' \
+            --dir incoming-english-057
+          python - <<'PY'
+          import hashlib,json,re,zipfile
+          from pathlib import Path
+          from PIL import Image,ImageStat
+          source=Path('incoming-english-057/RivoCaption-057-English-Store-Images.zip')
+          output=Path('store-english-057')
+          expected=[f'RivoCaption-Play-English-{n:02d}.png' for n in range(1,9)]
+          feature='RivoCaption-Feature-English-1024x500.png'
+          with zipfile.ZipFile(source) as z:
+              metadata=json.loads(z.read('manifest.json'))
+              assert len(metadata)==8, 'Expected 8 screenshot provenance entries'
+              for i,(name,entry) in enumerate(zip(expected,metadata)):
+                  assert entry['file']==name and re.fullmatch(r'[0-9a-f]{64}', entry['capture_sha256'])
+                  assert re.fullmatch(r'[0-9a-zA-Z_.-]+',entry['real_capture'])
+                  data=z.read(name)
+                  assert 20000<=len(data)<=8000000, 'Unexpected screenshot size'
+                  destination=output/f'rivocaption-057-{i+1:02d}.png'
+                  destination.write_bytes(data)
+                  with Image.open(destination) as img:
+                      assert img.format=='PNG' and img.size==(1080,1920)
+                      assert max(ImageStat.Stat(img.convert('RGB').resize((90,160))).stddev)>10
+              feature_bytes=z.read(feature)
+              (output/feature).write_bytes(feature_bytes)
+              with Image.open(output/feature) as im:
+                  assert im.format=='PNG' and im.size==(1024,500)
+          rows=[]
+          for i,entry in enumerate(metadata):
+              p=output/f'rivocaption-057-{i+1:02d}.png'
+              rows.append({
+                  'file':p.name,'native_sha256':entry['capture_sha256'],
+                  'store_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),
+                  'original_frame_preserved':True
+              })
+          identity={
+              'source':'native Android screenshots',
+              'versionCode':30,
+              'version':'0.4.16',
+              'source_commit':'a9d636755a221b30ae1d7394bdde6df585f2ab5d',
+              'screens':rows
+          }
+          (output/'marketing-identity.json').write_text(json.dumps(identity,indent=2))
+          import sys
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import verify_phone_gallery
+          assert len(verify_phone_gallery(output))==8
+          print('EIGHT_REAL_ANDROID_FRAMES_WITH_ENGLISH_MARKETING_VERIFIED=TRUE',flush=True)
+          PY
+      - name: Publish signed AAB, eight English shots and feature graphic together
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -u tools/play-publisher/rivocaption_057_english_production.py
+      - name: Verify new Production code30 and Play media assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from googleapiclient.discovery import build
+          import sys
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.rivocaption.editor'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              kw={'packageName':pkg,'editId':eid}
+              result=edits.tracks().get(**kw,track='production').execute()
+              releases=result.get('releases',[])
+              assert any(r.get('status')=='completed' and '30' in [str(c) for c in r.get('versionCodes',[])] for r in releases)
+              for image_type,expected in [('phoneScreenshots',8),('featureGraphic',1)]:
+                  rows=edits.images().list(**kw,language='en-US',imageType=image_type).execute().get('images',[])
+                  assert len(rows)==expected,(image_type,len(rows))
+              print('RIVOCAPTION_CODE30_PRODUCTION_AND_ENGLISH_MEDIA_CONFIRMED=TRUE',flush=True)
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
