@@ -50,34 +50,34 @@ def validate_assets():
     return names
 
 def get_real_screens(edits, common, creds):
+    """Use CI-proven actual Android frames, never small Play CDN thumbnails."""
+    from publish import verify_phone_gallery
+    src = Path("native-057")
+    files = verify_phone_gallery(src)
+    meta = json.loads((src / "marketing-identity.json").read_text("utf-8"))
+    if meta.get("source_commit") != "a9d636755a221b30ae1d7394bdde6df585f2ab5d":
+        raise RuntimeError("Native Android capture release does not match signed production source")
+    if int(meta.get("ci_run_id", 0)) <= 0:
+        raise RuntimeError("Native Android capture lacks verified CI identity")
     response = edits.images().list(
         **common, language=LOCALE, imageType="phoneScreenshots"
     ).execute(num_retries=4)
-    rows = response.get("images", [])
-    if len(rows) != 8:
-        raise RuntimeError("Expected exactly eight existing verified Android screenshots")
+    if len(response.get("images", [])) != 8:
+        raise RuntimeError("The Play listing no longer has the expected eight screenshots")
     screens = []
     hashes = set()
-    for i, row in enumerate(rows):
-        uri = row.get("url", "")
-        if not uri.startswith("https://"):
-            raise RuntimeError("Google Play did not return a secure screenshot URL")
-        result = requests.get(uri, timeout=55)
-        if result.status_code != 200:
-            result = AuthorizedSession(creds).get(uri, timeout=55)
-        result.raise_for_status()
-        if not 15_000 <= len(result.content) <= 12_000_000:
-            raise RuntimeError("Unreasonable original Play screenshot size")
-        digest = hashlib.sha256(result.content).hexdigest()
+    for i, f in enumerate(files):
+        raw = f.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
         if digest in hashes:
-            raise RuntimeError("Duplicate existing native screenshots")
+            raise RuntimeError("Duplicate genuine native Android screenshot")
         hashes.add(digest)
-        with Image.open(io.BytesIO(result.content)) as original:
+        with Image.open(io.BytesIO(raw)) as original:
             im = original.convert("RGB")
-        if im.width < 320 or im.height < 640 or im.height <= im.width:
-            raise RuntimeError("Previous Play image was not a portrait Android screenshot")
+        if im.size != (1080, 1920):
+            raise RuntimeError("CI-captured Android frame is not native 1080x1920")
         screens.append((im, digest))
-        print(f"CURRENT_VERIFIED_PLAY_SHOT_{i+1}_OK", flush=True)
+        print(f"CI_VERIFIED_NATIVE_ANDROID_SHOT_{i+1}=PASS", flush=True)
     return screens
 
 def compose(art: Image.Image, screen: Image.Image) -> Image.Image:
