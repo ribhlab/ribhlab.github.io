@@ -163,7 +163,19 @@ def upload(args: argparse.Namespace, aab: Path) -> dict:
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
 
-    client = build("androidpublisher", "v3", credentials=get_credentials(), cache_discovery=False)
+    if args.phone_screenshots_dir is not None:
+        # Proven Production transport from RivoSticker 2.0.0. HTTP 308 is a
+        # resumable-upload acknowledgement, not an ordinary redirect.
+        import httplib2
+        from google_auth_httplib2 import AuthorizedHttp
+        transport = httplib2.Http(timeout=300)
+        transport.redirect_codes = transport.redirect_codes - {308}
+        client = build("androidpublisher", "v3",
+                       http=AuthorizedHttp(get_credentials(), http=transport),
+                       cache_discovery=False)
+    else:
+        client = build("androidpublisher", "v3",
+                       credentials=get_credentials(), cache_discovery=False)
     edits = client.edits()
     edit_id = edits.insert(packageName=args.package, body={}).execute()["id"]
     committed = False
@@ -178,10 +190,17 @@ def upload(args: argparse.Namespace, aab: Path) -> dict:
             if any(len(r.get("versionCodes", [])) > 1 for r in existing):
                 raise ValueError("Existing multi-APK configuration requires manual review")
 
-        media = MediaFileUpload(str(aab), mimetype="application/octet-stream", resumable=True)
-        bundle = edits.bundles().upload(
+        media = MediaFileUpload(str(aab), mimetype="application/octet-stream",
+                                resumable=True, chunksize=8 * 1024 * 1024)
+        req = edits.bundles().upload(
             packageName=args.package, editId=edit_id, media_body=media,
-        ).execute()
+        )
+        bundle = None
+        while bundle is None:
+            progress, bundle = req.next_chunk(num_retries=4)
+            if progress is not None:
+                print("SIGNED_AAB_UPLOAD_PERCENT=" +
+                      str(round(progress.progress() * 100)), flush=True)
         code = str(bundle["versionCode"])
         if args.expected_version_code is not None and code != str(args.expected_version_code):
             raise ValueError("Uploaded AAB versionCode differs from the approved release")
