@@ -39,6 +39,27 @@ jobs:
           assert len(validate_assets()) == 8
           print("EIGHT_AI_CREATIVE_POSTERS_AND_FEATURE_GRAPHIC_VERIFIED=TRUE")
           PY
+      - name: Download eight original signed-build Android captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p native-057
+          gh release download rivocaption-v0.4.16-code30-eight-real-screens \
+            --repo univcours/ribhlab --dir native-057
+          python - <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import verify_phone_gallery
+          path=Path('native-057')
+          native=verify_phone_gallery(path)
+          assert len(native)==8
+          proof=json.loads((path/'marketing-identity.json').read_text('utf-8'))
+          assert proof.get('source_commit')=='a9d636755a221b30ae1d7394bdde6df585f2ab5d'
+          assert int(proof.get('ci_run_id',0))>0
+          print('EIGHT_REAL_SOURCE_MATCHED_ANDROID_FRAMES=PASS')
+          PY
       - name: Update Google Play artwork only (preserve code30 AAB)
         run: |
           set -euo pipefail
