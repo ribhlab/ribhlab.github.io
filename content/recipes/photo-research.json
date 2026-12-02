@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T11:32:38.665Z",
+  "generatedAt": "2026-12-02T22:45:06.279Z",
   "policy": "RESEARCH ONLY: titles and CC metadata are not visual proof. An editor must confirm all visible ingredients, dish type, rights and non-duplication.",
   "recipes": {
     "taktouka-peppers": {
@@ -98,21 +98,7 @@
         "leek",
         "sesame"
       ],
-      "matches": [
-        {
-          "id": "commons:198548342",
-          "title": "HK SW Sheung Wan Wing Lok Street 1150am August 2026 N13P 104.jpg",
-          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/HK_SW_Sheung_Wan_Wing_Lok_Street_1150am_August_2026_N13P_104.jpg/1280px-HK_SW_Sheung_Wan_Wing_Lok_Street_1150am_August_2026_N13P_104.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-          "source": "https://commons.wikimedia.org/wiki/File%3AHK_SW_Sheung_Wan_Wing_Lok_Street_1150am_August_2026_N13P_104.jpg",
-          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
-          "author": "LIEMN PorkwE MAO",
-          "description": "HK SW Sheung Wan Wing Lok Street 1150am in August 2026 黑椒雞扒饭 Black Pepper Chicken Chop Rice 韮薑豆角炒肉片 Sliced Pork with Chives, Ginger Yardlong Beans 干炒排骨河 Stir‑fried Spare Rib Ho‑Fun 原汁牛腩饭 Braised Beef Brisket in",
-          "mime": "image/jpeg",
-          "width": 3060,
-          "height": 4080,
-          "query": "steamed fish ginger garlic scallion"
-        }
-      ]
+      "matches": []
     },
     "ethiopian-lentil-stew": {
       "title": "Ethiopian-inspired spiced lentil stew",
@@ -126,21 +112,7 @@
         "stock",
         "oliveoil"
       ],
-      "matches": [
-        {
-          "id": "commons:132351006",
-          "title": "Misir Wot and Gomen Besiga - Abyssinia, Brighton.jpg",
-          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Misir_Wot_and_Gomen_Besiga_-_Abyssinia%2C_Brighton.jpg/1280px-Misir_Wot_and_Gomen_Besiga_-_Abyssinia%2C_Brighton.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-          "source": "https://commons.wikimedia.org/wiki/File%3AMisir_Wot_and_Gomen_Besiga_-_Abyssinia%2C_Brighton.jpg",
-          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
-          "author": "Andy Li",
-          "description": "Items and their description on menu: Misir Wot - \"Split lentils in red pepper sauce seasoned with spices\". Gomen Besiga - \"Lamb on the bone cooked with collard greens, herb butter, garlic, onions and green pepp",
-          "mime": "image/jpeg",
-          "width": 3024,
-          "height": 4032,
-          "query": "misir wat lentil"
-        }
-      ]
+      "matches": []
     },
     "west-african-peanut-stew": {
       "title": "West African-inspired peanut stew",
@@ -166,21 +138,7 @@
         "cumin",
         "stock"
       ],
-      "matches": [
-        {
-          "id": "commons:183587463",
-          "title": "Liat Portal for Foodie Disorder - Harira soup prepared at home.jpg",
-          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Liat_Portal_for_Foodie_Disorder_-_Harira_soup_prepared_at_home.jpg/1280px-Liat_Portal_for_Foodie_Disorder_-_Harira_soup_prepared_at_home.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-          "source": "https://commons.wikimedia.org/wiki/File%3ALiat_Portal_for_Foodie_Disorder_-_Harira_soup_prepared_at_home.jpg",
-          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-          "author": "HaJunkiyada",
-          "description": "High-quality photograph by Liat Portal showing a bowl of homemade harira soup with visible chickpeas, lentils, vegetables, herbs, and noodles in broth. This image documents everyday home cooking, cultural food ",
-          "mime": "image/jpeg",
-          "width": 3024,
-          "height": 4032,
-          "query": "moroccan chickpea vegetable soup"
-        }
-      ]
+      "matches": []
     },
     "lemon-yogurt-cake": {
       "title": "Lemon yogurt cake",
@@ -193,34 +151,7 @@
         "lemon",
         "bakingpowder"
       ],
-      "matches": [
-        {
-          "id": "commons:29756271",
-          "title": "In suite breakfast experience (3119861609).jpg",
-          "url": "https://upload.wikimedia.org/wikipedia/commons/c/cf/In_suite_breakfast_experience_%283119861609%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
-          "source": "https://commons.wikimedia.org/wiki/File%3AIn_suite_breakfast_experience_(3119861609).jpg",
-          "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
-          "author": "Matt @ PEK from Taipei, Taiwan",
-          "description": "St. Regis Bali Resort in Bali , Indonesia selections from breakfast menu: Freshly Squeezed vitamin Drinks -apple and celery -tomato and sweet basil -carrot -star fruit with lime syrup -mango -orange -pineapple ",
-          "mime": "image/jpeg",
-          "width": 800,
-          "height": 600,
-          "query": "lemon yogurt cake"
-        },
-        {
-          "id": "commons:59118316",
-          "title": "Kendall-Jackson May Farm-To-Table Dinner - Stierch 21.jpg",
-          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Kendall-Jackson_May_Farm-To-Table_Dinner_-_Stierch_21.jpg/1280px-Kendall-Jackson_May_Farm-To-Table_Dinner_-_Stierch_21.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-          "source": "https://commons.wikimedia.org/wiki/File%3AKendall-Jackson_May_Farm-To-Table_Dinner_-_Stierch_21.jpg",
-          "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-          "author": "Sarah Stierch",
-          "description": "Honey Cake, Fennel Pollen Crème Brûlée, Yogurt Mousse, Honey Gel, Candied Granola, Lemon Crémeux at the Farm-to-Table Dinner at Kendall-Jackson Wine Estate Garden",
-          "mime": "image/jpeg",
-          "width": 5472,
-          "height": 3648,
-          "query": "lemon yogurt cake"
-        }
-      ]
+      "matches": []
     },
     "semolina-orange-cake": {
       "title": "Orange semolina cake",
@@ -244,7 +175,7 @@
           "mime": "image/jpeg",
           "width": 647,
           "height": 863,
-          "query": "orange semolina cake"
+          "query": "basbousa orange semolina"
         }
       ]
     },
@@ -258,7 +189,112 @@
         "oliveoil",
         "lemon"
       ],
-      "matches": []
+      "matches": [
+        {
+          "id": "commons:183820849",
+          "title": "Liat Portal for Foodie Disorder - Roasted chicken with cauliflower broccoli potatoes rice and salad.jpg",
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Liat_Portal_for_Foodie_Disorder_-_Roasted_chicken_with_cauliflower_broccoli_potatoes_rice_and_salad.jpg/1280px-Liat_Portal_for_Foodie_Disorder_-_Roasted_chicken_with_cauliflower_broccoli_potatoes_rice_and_salad.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "source": "https://commons.wikimedia.org/wiki/File%3ALiat_Portal_for_Foodie_Disorder_-_Roasted_chicken_with_cauliflower_broccoli_potatoes_rice_and_salad.jpg",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+          "author": "HaJunkiyada",
+          "description": "High-quality photograph by Liat Portal showing a plated home-cooked meal served in a white bowl with a side salad. The dish includes roasted chicken leg, roasted cauliflower florets, steamed broccoli, roasted p",
+          "mime": "image/jpeg",
+          "width": 3024,
+          "height": 4032,
+          "query": "chicken broccoli brown rice bowl"
+        },
+        {
+          "id": "commons:77228676",
+          "title": "Iraqi Chicken Biryani.jpg",
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Iraqi_Chicken_Biryani.jpg/1280px-Iraqi_Chicken_Biryani.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "source": "https://commons.wikimedia.org/wiki/File%3AIraqi_Chicken_Biryani.jpg",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+          "author": "Miansari66",
+          "description": "Iraqi Biryani is cooked with meat, vegetable and nuts.",
+          "mime": "image/jpeg",
+          "width": 3925,
+          "height": 3222,
+          "query": "chicken vegetable brown rice"
+        },
+        {
+          "id": "commons:83010752",
+          "title": "\"Pilaf\" of brown rice, quinoa, and vegetables, grilled chicken thigh meat, and sautéed broccoli sprouts 長粒玄米とキヌアのピラフもどき、鶏モモのグリル、芽キャベツのソテー.jpg",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/d/d6/%22Pilaf%22_of_brown_rice%2C_quinoa%2C_and_vegetables%2C_grilled_chicken_thigh_meat%2C_and_saut%C3%A9ed_broccoli_sprouts_%E9%95%B7%E7%B2%92%E7%8E%84%E7%B1%B3%E3%81%A8%E3%82%AD%E3%83%8C%E3%82%A2%E3%81%AE%E3%83%94%E3%83%A9%E3%83%95%E3%82%82%E3%81%A9%E3%81%8D%E3%80%81%E9%B6%8F%E3%83%A2%E3%83%A2%E3%81%AE%E3%82%B0%E3%83%AA%E3%83%AB%E3%80%81%E8%8A%BD%E3%82%AD%E3%83%A3%E3%83%99%E3%83%84%E3%81%AE%E3%82%BD%E3%83%86%E3%83%BC.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "source": "https://commons.wikimedia.org/wiki/File%3A%22Pilaf%22_of_brown_rice%2C_quinoa%2C_and_vegetables%2C_grilled_chicken_thigh_meat%2C_and_saut%C3%A9ed_broccoli_sprouts_%E9%95%B7%E7%B2%92%E7%8E%84%E7%B1%B3%E3%81%A8%E3%82%AD%E3%83%8C%E3%82%A2%E3%81%AE%E3%83%94%E3%83%A9%E3%83%95%E3%82%82%E3%81%A9%E3%81%8D%E3%80%81%E9%B6%8F%E3%83%A2%E3%83%A2%E3%81%AE%E3%82%B0%E3%83%AA%E3%83%AB%E3%80%81%E8%8A%BD%E3%82%AD%E3%83%A3%E3%83%99%E3%83%84%E3%81%AE%E3%82%BD%E3%83%86%E3%83%BC.jpg",
+          "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+          "author": "naotakem",
+          "description": "Japanese food",
+          "mime": "image/jpeg",
+          "width": 1080,
+          "height": 1080,
+          "query": "chicken vegetable brown rice"
+        },
+        {
+          "id": "commons:83010919",
+          "title": "Chicken and scallions over brown rice, blanched spinach with bonito flakes, and tofu and scallion miso soup 玄米鳥丼、茹でほうれん草、豆腐とネギの味噌汁.jpg",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/6/65/Chicken_and_scallions_over_brown_rice%2C_blanched_spinach_with_bonito_flakes%2C_and_tofu_and_scallion_miso_soup_%E7%8E%84%E7%B1%B3%E9%B3%A5%E4%B8%BC%E3%80%81%E8%8C%B9%E3%81%A7%E3%81%BB%E3%81%86%E3%82%8C%E3%82%93%E8%8D%89%E3%80%81%E8%B1%86%E8%85%90%E3%81%A8%E3%83%8D%E3%82%AE%E3%81%AE%E5%91%B3%E5%99%8C%E6%B1%81.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "source": "https://commons.wikimedia.org/wiki/File%3AChicken_and_scallions_over_brown_rice%2C_blanched_spinach_with_bonito_flakes%2C_and_tofu_and_scallion_miso_soup_%E7%8E%84%E7%B1%B3%E9%B3%A5%E4%B8%BC%E3%80%81%E8%8C%B9%E3%81%A7%E3%81%BB%E3%81%86%E3%82%8C%E3%82%93%E8%8D%89%E3%80%81%E8%B1%86%E8%85%90%E3%81%A8%E3%83%8D%E3%82%AE%E3%81%AE%E5%91%B3%E5%99%8C%E6%B1%81.jpg",
+          "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+          "author": "naotakem",
+          "description": "Japanese food",
+          "mime": "image/jpeg",
+          "width": 1080,
+          "height": 1080,
+          "query": "chicken vegetable brown rice"
+        },
+        {
+          "id": "commons:83152020",
+          "title": "Spring Vegetable and Rice Minestrone Soup (2903961824).jpg",
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Spring_Vegetable_and_Rice_Minestrone_Soup_%282903961824%29.jpg/1280px-Spring_Vegetable_and_Rice_Minestrone_Soup_%282903961824%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "source": "https://commons.wikimedia.org/wiki/File%3ASpring_Vegetable_and_Rice_Minestrone_Soup_(2903961824).jpg",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+          "author": "Alpha from Melbourne, Australia",
+          "description": "What do you do with leftover vegetables and rice? Add chicken stock, tomato paste, chopped onions, and ecola, Spring Vegetable and Brown Rice Minestrone! :) It's a legit recipe too! - a href=\" http://www.latart",
+          "mime": "image/jpeg",
+          "width": 2048,
+          "height": 1536,
+          "query": "chicken vegetable brown rice"
+        },
+        {
+          "id": "commons:90171942",
+          "title": "Chicken and andouille sausage jambalaya.jpg",
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Chicken_and_andouille_sausage_jambalaya.jpg/1280px-Chicken_and_andouille_sausage_jambalaya.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "source": "https://commons.wikimedia.org/wiki/File%3AChicken_and_andouille_sausage_jambalaya.jpg",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+          "author": "Jessica Rossi",
+          "description": "Adapted from this recipe. 2 lbs of chicken, I bought chicken pieces already taken apart and cleaned. 1 lb. andouille sausage 1 large onion, chopped 1 red bell pepper, chopped 4 cloves garlic, minced 4 ribs cele",
+          "mime": "image/jpeg",
+          "width": 1600,
+          "height": 1200,
+          "query": "chicken vegetable brown rice"
+        },
+        {
+          "id": "commons:141523884",
+          "title": "Classic Chicken Karaage - Sunoso 2023-11-28.jpg",
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Classic_Chicken_Karaage_-_Sunoso_2023-11-28.jpg/1280px-Classic_Chicken_Karaage_-_Sunoso_2023-11-28.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "source": "https://commons.wikimedia.org/wiki/File%3AClassic_Chicken_Karaage_-_Sunoso_2023-11-28.jpg",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+          "author": "Andy Li",
+          "description": "Description on menu: \"Japanese Fried Chicken with Sunoso Creamy Kimchi Sauce, served with White or Brown Rice Seasonal Vegetables, topped with Sesame Seeds.\"",
+          "mime": "image/jpeg",
+          "width": 4032,
+          "height": 3024,
+          "query": "chicken vegetable brown rice"
+        },
+        {
+          "id": "commons:202872723",
+          "title": "Nigerian jollof rice and coleslaw.jpg",
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Nigerian_jollof_rice_and_coleslaw.jpg/1280px-Nigerian_jollof_rice_and_coleslaw.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "source": "https://commons.wikimedia.org/wiki/File%3ANigerian_jollof_rice_and_coleslaw.jpg",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+          "author": "",
+          "description": "",
+          "mime": "image/jpeg",
+          "width": 2992,
+          "height": 3277,
+          "query": "chicken vegetable brown rice"
+        }
+      ]
     },
     "healthy-roasted-vegetable-tray": {
       "title": "Roasted vegetables and chickpeas tray",
@@ -294,7 +330,21 @@
         "garlic",
         "oliveoil"
       ],
-      "matches": []
+      "matches": [
+        {
+          "id": "commons:138738384",
+          "title": "Food sources of magnesium (magnesium-rich foods).jpg",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/b/be/Food_sources_of_magnesium_%28magnesium-rich_foods%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "source": "https://commons.wikimedia.org/wiki/File%3AFood_sources_of_magnesium_(magnesium-rich_foods).jpg",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+          "author": "SSamadi15",
+          "description": "About 97.2% of foods contained magnesium. On the basis of the proposed method, the average (%) of foods containing appropriate magnesium levels in food groups was 13.81%, of which 10.7% was the average of magne",
+          "mime": "image/jpeg",
+          "width": 720,
+          "height": 1040,
+          "query": "whole wheat pasta white beans"
+        }
+      ]
     },
     "healthy-sweetpotato-bean-chili": {
       "title": "Sweet potato and bean chili",
