@@ -56,8 +56,10 @@ jobs:
           native=verify_phone_gallery(path)
           assert len(native)==8
           proof=json.loads((path/'marketing-identity.json').read_text('utf-8'))
-          assert proof.get('source_commit')=='a9d636755a221b30ae1d7394bdde6df585f2ab5d'
-          assert int(proof.get('ci_run_id',0))>0
+          capture=json.loads((path/'capture-identity.json').read_text('utf-8'))
+          assert capture.get('package')=='com.rivocaption.editor.storecapture'
+          assert capture.get('capture')=='adb exec-out screencap -p'
+          assert all(item['native_sha256'] in set(capture.get('sha256',{}).values()) for item in proof.get('screens',[]))
           print('EIGHT_REAL_SOURCE_MATCHED_ANDROID_FRAMES=PASS')
           PY
       - name: Update Google Play artwork only (preserve code30 AAB)
