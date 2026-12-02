@@ -7,6 +7,7 @@ without an explicit --status completed, and production needs another gate.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -29,6 +30,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--notes", default="", help="What is new (max 500 characters)")
     parser.add_argument("--language", default="en-US", help="BCP-47 locale for notes")
     parser.add_argument("--confirm-production", default="", help="Must equal PUBLISH for a completed production release")
+    parser.add_argument("--expected-version-code", type=int, default=None,
+                        help="Reject a signed bundle if Google Play reads another versionCode")
+    parser.add_argument("--phone-screenshots-dir", type=Path, default=None,
+                        help="Optional eight verified real app screenshots; publish atomically with AAB")
+    parser.add_argument("--phone-screenshots-locale", default="en-US")
     parser.add_argument("--dry-run", action="store_true", help="Validate only; do not call Play API")
     return parser
 
@@ -48,7 +54,52 @@ def validate(args: argparse.Namespace) -> Path:
         raise ValueError("Release name must be 80 characters or fewer")
     if args.track == "production" and args.status == "completed" and args.confirm_production != "PUBLISH":
         raise ValueError("Publishing to production requires --confirm-production PUBLISH")
+    if args.expected_version_code is not None and args.expected_version_code < 1:
+        raise ValueError("Invalid expected versionCode")
+    if args.phone_screenshots_dir is not None:
+        if args.package != "com.rivocaption.editor" or args.expected_version_code != 30:
+            raise ValueError("The optional store screenshot upload is currently allowed only for verified RivoCaption code30")
+        if not LANGUAGE.fullmatch(args.phone_screenshots_locale):
+            raise ValueError("Invalid screenshot locale")
+        verify_phone_gallery(args.phone_screenshots_dir)
     return args.aab.resolve()
+
+
+def verify_phone_gallery(directory: Path) -> list[Path]:
+    """Fail closed on absent, duplicated, forged or out-of-range Play images."""
+    from PIL import Image, ImageStat
+
+    identity = directory / "marketing-identity.json"
+    if not identity.is_file():
+        raise ValueError("Missing real Android screenshot provenance manifest")
+    meta = json.loads(identity.read_text("utf-8"))
+    if (meta.get("source") != "native Android screenshots"
+            or meta.get("versionCode") != 30
+            or meta.get("version") != "0.4.16"):
+        raise ValueError("Wrong screenshot source or release version")
+    rows = meta.get("screens")
+    expected = [f"rivocaption-057-{i:02d}.png" for i in range(1, 9)]
+    if not isinstance(rows, list) or [x.get("file") for x in rows] != expected:
+        raise ValueError("Expected eight genuine, ordered Studio screenshot files")
+    files = []
+    hashes = set()
+    for item in rows:
+        f = directory / item["file"]
+        if not f.is_file() or not (20000 <= f.stat().st_size <= 8_000_000):
+            raise ValueError("Missing or invalid store image " + item["file"])
+        raw_sha = hashlib.sha256(f.read_bytes()).hexdigest()
+        if raw_sha != item.get("store_sha256") or raw_sha in hashes:
+            raise ValueError("Screenshot checksum mismatch or duplicate")
+        if not item.get("native_sha256") or not item.get("original_frame_preserved"):
+            raise ValueError("Unverified native Android source")
+        with Image.open(f) as im:
+            if im.format != "PNG" or im.size != (1080, 1920):
+                raise ValueError("Google Play phone screenshot must be 1080x1920 PNG")
+            if max(ImageStat.Stat(im.convert("RGB").resize((90, 160))).stddev) < 10:
+                raise ValueError("Blank or uniform screenshot")
+        hashes.add(raw_sha)
+        files.append(f)
+    return files
 
 
 def get_credentials():
@@ -132,11 +183,36 @@ def upload(args: argparse.Namespace, aab: Path) -> dict:
             packageName=args.package, editId=edit_id, media_body=media,
         ).execute()
         code = str(bundle["versionCode"])
+        if args.expected_version_code is not None and code != str(args.expected_version_code):
+            raise ValueError("Uploaded AAB versionCode differs from the approved release")
         releases = build_releases(args, code, existing)
         edits.tracks().update(
             packageName=args.package, editId=edit_id,
             track=target_track, body={"track": target_track, "releases": releases},
         ).execute()
+        if args.phone_screenshots_dir is not None:
+            locale = args.phone_screenshots_locale
+            files = verify_phone_gallery(args.phone_screenshots_dir)
+            kw = {"packageName": args.package, "editId": edit_id,
+                  "language": locale, "imageType": "phoneScreenshots"}
+            langs = {x["language"] for x in edits.listings().list(
+                packageName=args.package, editId=edit_id,
+            ).execute().get("listings", [])}
+            if locale not in langs:
+                raise ValueError("Google Play locale not available: " + locale)
+            edits.images().deleteall(**kw).execute(num_retries=4)
+            for f in files:
+                result = edits.images().upload(
+                    **kw,
+                    media_body=MediaFileUpload(str(f), mimetype="image/png", resumable=False)
+                ).execute(num_retries=4)
+                if not result.get("image", {}).get("id"):
+                    raise RuntimeError("Google Play did not accept screenshot: " + f.name)
+            saved = edits.images().list(**kw).execute(num_retries=4).get("images", [])
+            if len(saved) != len(files):
+                raise RuntimeError("Google Play screenshot count mismatch")
+            print("EIGHT_GENUINE_PLAY_SCREENSHOTS_READY_IN_SAME_EDIT=TRUE",
+                  flush=True)
         # Google's default cancels any ongoing review. NEVER use that default:
         # the current review must finish before this edit can be committed.
         edits.commit(
@@ -145,7 +221,8 @@ def upload(args: argparse.Namespace, aab: Path) -> dict:
         ).execute()
         committed = True
         return {"package": args.package, "track": target_track,
-                "status": args.status, "versionCode": code}
+                "status": args.status, "versionCode": code,
+                "screenshotCount": 8 if args.phone_screenshots_dir is not None else 0}
     finally:
         if not committed:
             try:
