@@ -234,10 +234,15 @@ def upload(args: argparse.Namespace, aab: Path) -> dict:
                   flush=True)
         # Google's default cancels any ongoing review. NEVER use that default:
         # the current review must finish before this edit can be committed.
-        edits.commit(
+        commit_kwargs = dict(
             packageName=args.package, editId=edit_id,
             changesInReviewBehavior="ERROR_IF_IN_REVIEW",
-        ).execute()
+        )
+        # Production code30 must be submitted for review, not parked as
+        # 'Changes not yet sent for review'; retain safety if review is underway.
+        if args.package == "com.rivocaption.editor" and args.expected_version_code == 30:
+            commit_kwargs["changesNotSentForReview"] = False
+        edits.commit(**commit_kwargs).execute()
         committed = True
         return {"package": args.package, "track": target_track,
                 "status": args.status, "versionCode": code,
