@@ -1,0 +1,85 @@
+name: RivoSticker 2.0.3 (12) - signed Play Production and eight real screenshots
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.ribhlab.rivosticker
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 80
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Prepare native RibhLab Google Play Publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m py_compile tools/play-publisher/rivosticker_203_code12_real_media.py
+      - name: Download verified original-key signed candidate and artwork
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p signed store
+          gh release download rivosticker-v2.0.3-code12-original-key-signed --repo "$GITHUB_REPOSITORY" --dir signed
+          gh release download rivosticker-v2.0.3-code12-native-media --repo "$GITHUB_REPOSITORY" --dir store --pattern '*.png' --pattern 'MANIFEST.json'
+          test -s signed/RivoSticker-2.0.3-code12-ORIGINAL-KEY-SIGNED.aab
+          (cd signed && sha256sum --check SHA256SUMS.txt)
+          grep -Fx 'PACKAGE=com.ribhlab.rivosticker' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_NAME=2.0.3' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_CODE=12' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'REAL_ANDROID_QA=PASS' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' signed/SOURCE-IDENTITY.txt
+          grep -Eq '^SOURCE_COMMIT=[0-9a-f]{40}$' signed/SOURCE-IDENTITY.txt
+          echo 'Exact signed production candidate and genuine Android screenshots downloaded.'
+      - name: Check original Play upload certificate, signed bundle and screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAB=signed/RivoSticker-2.0.3-code12-ORIGINAL-KEY-SIGNED.aab
+          unzip -tqq "$AAB"
+          unzip -Z1 "$AAB" | grep -Fx 'base/manifest/AndroidManifest.xml'
+          jarsigner -verify "$AAB" > "$RUNNER_TEMP/aab-jarsigner.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/aab-jarsigner.txt"
+          keytool -printcert -jarfile "$AAB" | grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          from PIL import Image
+          root=Path('store')
+          obj=json.loads((root/'MANIFEST.json').read_text())
+          assert obj['app']=='com.ribhlab.rivosticker' and obj['versionCode']==12
+          expected={f'{i:02d}-{name}.png' for i,name in enumerate(('studio','face','face-tools','animation','text','effects','export','speed'),1)}
+          expected.update({'icon_512.png','feature_graphic.png'})
+          found={r['name']:r for r in obj['assets']}
+          assert set(found)==expected
+          for name in expected:
+              path=root/name
+              assert path.exists() and path.stat().st_size==found[name]['bytes']
+              assert hashlib.sha256(path.read_bytes()).hexdigest()==found[name]['sha256']
+              with Image.open(path) as im:
+                  required=(512,512) if name=='icon_512.png' else (1024,500) if name=='feature_graphic.png' else (1440,2880)
+                  assert im.size==required
+                  im.verify()
+          print('EIGHT_ENGLISH_ANDROID_UI_SCREENSHOTS_VERIFIED=true')
+          PY
+      - name: Publish code12 and submit all eight real English photos for Play review
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -u tools/play-publisher/rivosticker_203_code12_real_media.py \
+            --aab signed/RivoSticker-2.0.3-code12-ORIGINAL-KEY-SIGNED.aab \
+            --media store \
+            --confirm PUBLISH_RIVOSTICKER_203_CODE12_PRODUCTION
+          echo 'Google Play edit was submitted. Public visibility requires Google review.' >> "$GITHUB_STEP_SUMMARY"
