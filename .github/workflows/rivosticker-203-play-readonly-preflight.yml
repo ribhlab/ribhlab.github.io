@@ -1,0 +1,50 @@
+name: RivoSticker 2.0.3 - read only Google Play preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Install existing verified RibhLab Play Publisher dependencies
+        run: python -m pip install -q -r tools/play-publisher/requirements.txt
+      - name: Read RivoSticker Play state, never commit changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.ribhlab.rivosticker'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          kw={'packageName':pkg,'editId':eid}
+          try:
+              tracks=edits.tracks().list(**kw).execute().get('tracks',[])
+              versions=edits.bundles().list(**kw).execute().get('bundles',[])
+              images={kind:len(edits.images().list(**kw,language='en-US',imageType=kind).execute().get('images',[]))
+                      for kind in ('icon','featureGraphic','phoneScreenshots')}
+              listings=sorted(l.get('language') for l in edits.listings().list(**kw).execute().get('listings',[]))
+              public=[{'track':t.get('track'),'releases':[{'versionCodes':r.get('versionCodes'),
+                          'status':r.get('status'),'name':r.get('name')} for r in t.get('releases',[])]}
+                      for t in tracks if t.get('releases')]
+              result={'package':pkg,'tracks':public,'registeredVersionCodes':sorted([int(b['versionCode']) for b in versions]),
+                      'englishMediaCount':images,'locales':listings,'requestedVersionCode':12}
+              print('RIVOSTICKER_CODE12_SAFE_PREFLIGHT='+json.dumps(result,sort_keys=True))
+              if any(int(b['versionCode'])>12 for b in versions):
+                  print('RIVOSTICKER_CODE12_STALE=true')
+              else:
+                  print('RIVOSTICKER_CODE12_STALE=false')
+          finally:
+              edits.delete(**kw).execute()
+              print('RIVOSTICKER_PREFLIGHT_DID_NOT_COMMIT=true')
+          PY
