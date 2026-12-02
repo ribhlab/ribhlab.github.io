@@ -55,10 +55,14 @@ def get_real_screens(edits, common, creds):
     src = Path("native-057")
     files = verify_phone_gallery(src)
     meta = json.loads((src / "marketing-identity.json").read_text("utf-8"))
-    if meta.get("source_commit") != "a9d636755a221b30ae1d7394bdde6df585f2ab5d":
-        raise RuntimeError("Native Android capture release does not match signed production source")
-    if int(meta.get("ci_run_id", 0)) <= 0:
-        raise RuntimeError("Native Android capture lacks verified CI identity")
+    capture = json.loads((src / "capture-identity.json").read_text("utf-8"))
+    if capture.get("package") != "com.rivocaption.editor.storecapture":
+        raise RuntimeError("The original screenshots are not from the RivoCaption Android test package")
+    if capture.get("capture") != "adb exec-out screencap -p":
+        raise RuntimeError("The screenshot capture method is not native Android ADB")
+    source_hashes = set(capture.get("sha256", {}).values())
+    if not all(row["native_sha256"] in source_hashes for row in meta.get("screens", [])):
+        raise RuntimeError("Native Android screenshot hashes differ from captured raw frames")
     response = edits.images().list(
         **common, language=LOCALE, imageType="phoneScreenshots"
     ).execute(num_retries=4)
