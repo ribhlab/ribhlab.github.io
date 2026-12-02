@@ -1,0 +1,137 @@
+name: RivoCaption 0.4.16 code30 - original-key Production and eight real clean screenshots
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact verified source SHA from the completed RivoCaption CI and gallery job
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.rivocaption.editor
+  cancel-in-progress: false
+jobs:
+  production:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 95
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Install existing RibhLab publisher and screenshot validator
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt 'Pillow>=11,<13'
+          python -m py_compile tools/play-publisher/publish.py
+          python -m unittest discover -s tools/play-publisher -p 'test_publish.py'
+      - name: Get verified original-key AAB and exact safe source identity
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          mkdir -p candidate-057
+          gh release download rivocaption-v0.4.16-code30-original-key-signed --repo univcours/ribhlab --dir candidate-057
+          AAB=candidate-057/RivoCaption-0.4.16-code30-ORIGINAL-KEY-SIGNED.aab
+          test -s "$AAB"
+          (cd candidate-057 && sha256sum -c SHA256SUMS.txt)
+          grep -Fx 'PACKAGE=com.rivocaption.editor' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'VERSION_NAME=0.4.16' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'VERSION_CODE=30' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx "SOURCE_COMMIT=$SOURCE_COMMIT" candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'CI_COMPILE_UNIT_LINT_R8=PASS' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'MINIFIED_TRANSLATOR_FACTORY_SMOKE=PASS' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'GENUINE_SCREENSHOT_QA=PASS' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' candidate-057/RELEASE-IDENTITY.txt
+          grep -Fx 'AAB_JARSIGNER_VERIFIED=TRUE' candidate-057/RELEASE-IDENTITY.txt
+          jarsigner -verify "$AAB" > "$RUNNER_TEMP/rivocaption-057-signature.log" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/rivocaption-057-signature.log"
+          keytool -printcert -jarfile "$AAB" |
+            grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+      - name: Get eight genuine Android Play images without advertisements or personal video
+        run: |
+          set -euo pipefail
+          mkdir -p store-057
+          gh release download rivocaption-v0.4.16-code30-eight-real-screens --repo univcours/ribhlab --dir store-057
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import verify_phone_gallery
+          screens=verify_phone_gallery(Path('store-057'))
+          assert len(screens)==8
+          print('EIGHT_AD_FREE_NATIVE_ANDROID_FRAMES_VERIFIED=TRUE',flush=True)
+          PY
+      - name: Check existing Google Play state BEFORE any bundle/media upload
+        id: preflight
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.rivocaption.editor'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              kw=dict(packageName=pkg,editId=eid)
+              tracks=edits.tracks().list(**kw).execute().get('tracks',[])
+              bundles=edits.bundles().list(**kw).execute().get('bundles',[])
+              current=[{'track':t['track'],'status':r.get('status'),'codes':[int(c) for c in r.get('versionCodes',[])]}
+                       for t in tracks for r in t.get('releases',[])]
+              print('CODE30_PREFLIGHT_TRACKS='+json.dumps(current),flush=True)
+              prod=[r for r in current if r['track']=='production']
+              if len(prod)!=1 or prod[0]['status']!='completed' or len(prod[0]['codes'])!=1:
+                  raise RuntimeError('Production not one completed release; do not replace staged/draft state')
+              if prod[0]['codes'][0]!=29:
+                  raise RuntimeError('Expected previous completed code29; recheck before any new publish')
+              if any(v>=30 for r in current for v in r['codes']):
+                  raise RuntimeError('Code30 already used by a Play release or newer release exists')
+              if any(int(b['versionCode'])>=30 for b in bundles):
+                  raise RuntimeError('Code30 or newer bundle already registered in Play library')
+              print('CODE29_COMPLETED_AND_CODE30_UNUSED=TRUE',flush=True)
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+      - name: Publish original-key signed AAB AND 8 verified screenshots in ONE Play API edit
+        run: |
+          set -euo pipefail
+          python -u tools/play-publisher/publish.py \
+            --aab candidate-057/RivoCaption-0.4.16-code30-ORIGINAL-KEY-SIGNED.aab \
+            --package com.rivocaption.editor --track production --status completed \
+            --name 'RivoCaption Studio 0.4.16 (30)' \
+            --notes 'Responsive compact studio and controls, improved caption styling, Android 16 edge-to-edge layout and stabilized on-device translation initialization.' \
+            --language en-US --expected-version-code 30 \
+            --phone-screenshots-dir store-057 --phone-screenshots-locale en-US \
+            --confirm-production PUBLISH
+      - name: Check committed completed Production 30 and all eight Play screenshots
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import sys,json
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.rivocaption.editor'
+          edits=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False).edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              kw=dict(packageName=pkg,editId=eid)
+              prod=edits.tracks().get(**kw,track='production').execute()
+              print('RIVOCAPTION_CODE30_PRODUCTION='+json.dumps(prod.get('releases',[])),flush=True)
+              assert any(r.get('status')=='completed' and '30' in [str(v) for v in r.get('versionCodes',[])]
+                         for r in prod.get('releases',[])), 'Code30 is not completed on Production'
+              pictures=edits.images().list(**kw,language='en-US',imageType='phoneScreenshots').execute().get('images',[])
+              assert len(pictures)==8, 'Did not find exactly eight new phone screenshots'
+              print('CODE30_COMPLETED_AND_EIGHT_REAL_AD_FREE_STORE_IMAGES=TRUE',flush=True)
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
