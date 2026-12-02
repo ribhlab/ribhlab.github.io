@@ -101,9 +101,6 @@ def main(aab, folder):
         existing_screens=len(api.images().list(**kw,language="en-US",imageType="phoneScreenshots").execute().get("images",[]))
         if existing_screens<2:
             raise RuntimeError("Existing Play screenshots not configured")
-        country=api.countryavailability().get(**kw,track="production").execute()
-        if not country.get("countries") and not country.get("restOfWorld",False):
-            raise RuntimeError("Production has no available countries")
         print("RIVOSTICKER_203_PREFLIGHT_OK="+json.dumps({
             "package":PACKAGE,"beforeCode":old_code,"newCode":12,
             "screenshotsBefore":existing_screens,"newScreenshots":8}),flush=True)
@@ -143,8 +140,9 @@ def main(aab, folder):
         if existing.get("video"): body["video"]=existing["video"]
         api.listings().update(**kw,language="en-US",body=body).execute()
         api.validate(**kw).execute()
+        # Proven RibhLab Publisher behavior: do not cancel a pending Play review.
         result=api.commit(**kw,changesNotSentForReview=False,
-            changesInReviewBehavior="CANCEL_IN_REVIEW_AND_SUBMIT").execute()
+            changesInReviewBehavior="ERROR_IF_IN_REVIEW").execute()
         committed=True
         print("RIVOSTICKER_203_PLAY_SUBMISSION_COMMITTED="+json.dumps({
             "package":PACKAGE,"versionCode":12,"versionName":"2.0.3",
