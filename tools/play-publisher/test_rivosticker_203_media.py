@@ -86,7 +86,7 @@ class RivoStickerMediaTests(unittest.TestCase):
         (shots / "marketing-identity.json").write_text(json.dumps(manifest), "utf-8")
         verified = publisher.verify_phone_gallery(shots, "com.ribhlab.rivosticker", 12)
         self.assertEqual(len(verified), 8)
-        with self.assertRaisesRegex(ValueError, "Wrong screenshot source"):
+        with self.assertRaisesRegex(ValueError, "Unsupported app/version"):
             publisher.verify_phone_gallery(shots, "com.ribhlab.rivosticker", 11)
         items[1]["store_sha256"] = items[0]["store_sha256"]
         (shots / "marketing-identity.json").write_text(json.dumps(manifest), "utf-8")
