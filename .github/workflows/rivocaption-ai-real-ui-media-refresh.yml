@@ -1,0 +1,75 @@
+name: RivoCaption - AI feature posters with real UI - media only
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/rivocaption-ai-real-ui-media-refresh.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.rivocaption.editor
+  cancel-in-progress: false
+jobs:
+  refresh-art:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    environment: play-testing
+    env:
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      RIVOCAPTION_AI_PHOTOS_APPROVED: PUBLISH_MEDIA_ONLY_CODE30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official Google Play client and image verifier
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt 'Pillow>=11,<13' 'requests>=2.31,<3'
+          python -m py_compile tools/play-publisher/rivocaption_ai_real_ui_media_refresh.py
+          python -m unittest discover -s tools/play-publisher -p 'test_publish.py'
+      - name: Verify exact English AI image sources
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,"tools/play-publisher")
+          from rivocaption_ai_real_ui_media_refresh import validate_assets
+          assert len(validate_assets()) == 8
+          print("EIGHT_AI_CREATIVE_POSTERS_AND_FEATURE_GRAPHIC_VERIFIED=TRUE")
+          PY
+      - name: Update Google Play artwork only (preserve code30 AAB)
+        run: |
+          set -euo pipefail
+          python -u tools/play-publisher/rivocaption_ai_real_ui_media_refresh.py
+      - name: Verify production app version and final creative counts
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import sys
+          from googleapiclient.discovery import build
+          sys.path.insert(0,'tools/play-publisher')
+          from publish import get_credentials
+          pkg='com.rivocaption.editor'
+          service=build('androidpublisher','v3',credentials=get_credentials(),cache_discovery=False)
+          edits=service.edits()
+          eid=edits.insert(packageName=pkg,body={}).execute()['id']
+          try:
+              common={'packageName':pkg,'editId':eid}
+              track=edits.tracks().get(**common,track='production').execute()
+              assert any(r.get('status')=='completed' and '30' in [str(v) for v in r.get('versionCodes',[])] for r in track.get('releases',[]))
+              for kind,n in [('phoneScreenshots',8),('featureGraphic',1)]:
+                  result=edits.images().list(**common,language='en-US',imageType=kind).execute()
+                  assert len(result.get('images',[]))==n,(kind,len(result.get('images',[])))
+              print('RIVOCAPTION_CODE30_AAB_KEPT_AND_AI_STORE_MEDIA_8_PLUS_1_VERIFIED=TRUE')
+          finally:
+              edits.delete(packageName=pkg,editId=eid).execute()
+          PY
+      - name: Keep previews and image provenance
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RivoCaption-AI-English-Real-UI-Play-Posters
+          path: rivocaption-ai-refreshed/
+          retention-days: 21
