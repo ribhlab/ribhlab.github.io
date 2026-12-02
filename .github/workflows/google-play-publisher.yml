@@ -34,6 +34,12 @@ on:
         description: 'Type PUBLISH for production completed'
         type: string
         required: false
+      publish_verified_images:
+        description: 'Publish eight approved real phone screenshots and RivoSticker English feature graphic'
+        type: choice
+        options: ['no', 'yes']
+        default: 'no'
+        required: true
 permissions:
   contents: read
 concurrency:
@@ -93,13 +99,29 @@ jobs:
           STATUS: ${{ inputs.release_status }}
           NOTES: ${{ inputs.release_notes }}
           CONFIRM: ${{ inputs.production_confirmation }}
+          VERIFIED_IMAGES: ${{ inputs.publish_verified_images }}
         run: |
           set -euo pipefail
           test -n "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" || { echo 'Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret'; exit 1; }
+          extra=()
+          if [[ "$PACKAGE" == com.ribhlab.rivosticker ]]; then
+            extra+=(--expected-version-code 12)
+          fi
+          if [[ "$VERIFIED_IMAGES" == yes ]]; then
+            [[ "$PACKAGE" == com.ribhlab.rivosticker ]] ||
+              { echo 'Image profile is only approved for RivoSticker 2.0.3 code12'; exit 1; }
+            # Required files are reviewed native phone captures: fail closed.
+            test -f play-assets/rivosticker-203/phone/marketing-identity.json
+            test -s play-assets/rivosticker-203/feature-graphic.png
+            extra+=(--phone-screenshots-dir play-assets/rivosticker-203/phone)
+            extra+=(--phone-screenshots-locale en-US)
+            extra+=(--feature-graphic play-assets/rivosticker-203/feature-graphic.png)
+          fi
           python tools/play-publisher/publish.py \
             --aab "play-dist/$AAB_ASSET" \
             --package "$PACKAGE" \
             --track "$TRACK" \
             --status "$STATUS" \
             --notes "$NOTES" \
-            --confirm-production "$CONFIRM"
+            --confirm-production "$CONFIRM" \
+            "${extra[@]}"
