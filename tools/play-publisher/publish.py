@@ -35,6 +35,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--phone-screenshots-dir", type=Path, default=None,
                         help="Optional eight verified real app screenshots; publish atomically with AAB")
     parser.add_argument("--phone-screenshots-locale", default="en-US")
+    parser.add_argument("--feature-graphic", type=Path, default=None,
+                        help="Optional real RivoSticker 2.0.3 English feature graphic, 1024x500 PNG")
     parser.add_argument("--dry-run", action="store_true", help="Validate only; do not call Play API")
     return parser
 
@@ -57,30 +59,49 @@ def validate(args: argparse.Namespace) -> Path:
     if args.expected_version_code is not None and args.expected_version_code < 1:
         raise ValueError("Invalid expected versionCode")
     if args.phone_screenshots_dir is not None:
-        if args.package != "com.rivocaption.editor" or args.expected_version_code != 30:
-            raise ValueError("The optional store screenshot upload is currently allowed only for verified RivoCaption code30")
+        if (args.package, args.expected_version_code) not in REAL_PHONE_PROFILES:
+            raise ValueError("Screenshots require an approved exact package/version pair")
         if not LANGUAGE.fullmatch(args.phone_screenshots_locale):
             raise ValueError("Invalid screenshot locale")
-        verify_phone_gallery(args.phone_screenshots_dir)
+        verify_phone_gallery(args.phone_screenshots_dir, args.package, args.expected_version_code)
+    if args.feature_graphic is not None:
+        if (args.package, args.expected_version_code) != ("com.ribhlab.rivosticker", 12):
+            raise ValueError("Feature graphic upload is restricted to verified RivoSticker code12")
+        verify_feature_graphic(args.feature_graphic)
     return args.aab.resolve()
 
 
-def verify_phone_gallery(directory: Path) -> list[Path]:
-    """Fail closed on absent, duplicated, forged or out-of-range Play images."""
+# Native screenshot source identities are pinned to avoid uploading a different
+# app's imagery through a generic Google Play publishing action.
+REAL_PHONE_PROFILES = {
+    ("com.rivocaption.editor", 30): ("0.4.16", "rivocaption-057"),
+    ("com.ribhlab.rivosticker", 12): ("2.0.3", "rivosticker-203"),
+}
+
+
+def verify_phone_gallery(directory: Path,
+                         package: str = "com.rivocaption.editor",
+                         version_code: int = 30) -> list[Path]:
+    """Fail closed on missing, duplicate, forged or wrong-version Play images."""
     from PIL import Image, ImageStat
 
+    profile = REAL_PHONE_PROFILES.get((package, version_code))
+    if profile is None:
+        raise ValueError("Unsupported app/version for real screenshot gallery")
+    version, basename = profile
     identity = directory / "marketing-identity.json"
     if not identity.is_file():
         raise ValueError("Missing real Android screenshot provenance manifest")
     meta = json.loads(identity.read_text("utf-8"))
     if (meta.get("source") != "native Android screenshots"
-            or meta.get("versionCode") != 30
-            or meta.get("version") != "0.4.16"):
-        raise ValueError("Wrong screenshot source or release version")
+            or meta.get("versionCode") != version_code
+            or meta.get("version") != version
+            or meta.get("package") not in (None, package)):
+        raise ValueError("Wrong screenshot source, package, or release version")
     rows = meta.get("screens")
-    expected = [f"rivocaption-057-{i:02d}.png" for i in range(1, 9)]
+    expected = [f"{basename}-{i:02d}.png" for i in range(1, 9)]
     if not isinstance(rows, list) or [x.get("file") for x in rows] != expected:
-        raise ValueError("Expected eight genuine, ordered Studio screenshot files")
+        raise ValueError("Expected eight genuine, ordered screenshot files")
     files = []
     hashes = set()
     for item in rows:
@@ -100,6 +121,18 @@ def verify_phone_gallery(directory: Path) -> list[Path]:
         hashes.add(raw_sha)
         files.append(f)
     return files
+
+
+def verify_feature_graphic(path: Path) -> Path:
+    """Validate RivoSticker's English promotional artwork before editing Play."""
+    from PIL import Image
+    if not path.is_file() or not (20000 <= path.stat().st_size <= 15_000_000):
+        raise ValueError("Feature graphic missing or invalid file size")
+    with Image.open(path) as im:
+        if im.format != "PNG" or im.size != (1024, 500):
+            raise ValueError("Feature graphic must be a 1024x500 PNG")
+        im.verify()
+    return path
 
 
 def get_credentials():
@@ -163,7 +196,7 @@ def upload(args: argparse.Namespace, aab: Path) -> dict:
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
 
-    if args.phone_screenshots_dir is not None:
+    if args.phone_screenshots_dir is not None or args.feature_graphic is not None:
         # Proven Production transport from RivoSticker 2.0.0. HTTP 308 is a
         # resumable-upload acknowledgement, not an ordinary redirect.
         import httplib2
@@ -211,7 +244,7 @@ def upload(args: argparse.Namespace, aab: Path) -> dict:
         ).execute()
         if args.phone_screenshots_dir is not None:
             locale = args.phone_screenshots_locale
-            files = verify_phone_gallery(args.phone_screenshots_dir)
+            files = verify_phone_gallery(args.phone_screenshots_dir, args.package, args.expected_version_code)
             kw = {"packageName": args.package, "editId": edit_id,
                   "language": locale, "imageType": "phoneScreenshots"}
             langs = {x["language"] for x in edits.listings().list(
@@ -232,6 +265,21 @@ def upload(args: argparse.Namespace, aab: Path) -> dict:
                 raise RuntimeError("Google Play screenshot count mismatch")
             print("EIGHT_GENUINE_PLAY_SCREENSHOTS_READY_IN_SAME_EDIT=TRUE",
                   flush=True)
+        if args.feature_graphic is not None:
+            graphic = verify_feature_graphic(args.feature_graphic)
+            kw_graphic = {"packageName": args.package, "editId": edit_id,
+                          "language": args.phone_screenshots_locale,
+                          "imageType": "featureGraphic"}
+            edits.images().deleteall(**kw_graphic).execute(num_retries=4)
+            result = edits.images().upload(
+                **kw_graphic,
+                media_body=MediaFileUpload(str(graphic), mimetype="image/png", resumable=False)
+            ).execute(num_retries=4)
+            if not result.get("image", {}).get("id"):
+                raise RuntimeError("Google Play did not accept the feature graphic")
+            if len(edits.images().list(**kw_graphic).execute(num_retries=4).get("images", [])) != 1:
+                raise RuntimeError("Google Play feature graphic confirmation failed")
+            print("RIVOSTICKER_203_EN_FEATURE_GRAPHIC_READY_IN_SAME_EDIT=TRUE", flush=True)
         # Google's default cancels any ongoing review. NEVER use that default:
         # the current review must finish before this edit can be committed.
         commit_kwargs = dict(
@@ -240,13 +288,14 @@ def upload(args: argparse.Namespace, aab: Path) -> dict:
         )
         # Production code30 must be submitted for review, not parked as
         # 'Changes not yet sent for review'; retain safety if review is underway.
-        if args.package == "com.rivocaption.editor" and args.expected_version_code == 30:
+        if (args.package, args.expected_version_code) in REAL_PHONE_PROFILES:
             commit_kwargs["changesNotSentForReview"] = False
         edits.commit(**commit_kwargs).execute()
         committed = True
         return {"package": args.package, "track": target_track,
                 "status": args.status, "versionCode": code,
-                "screenshotCount": 8 if args.phone_screenshots_dir is not None else 0}
+                "screenshotCount": 8 if args.phone_screenshots_dir is not None else 0,
+                "featureGraphicUpdated": args.feature_graphic is not None}
     finally:
         if not committed:
             try:
