@@ -40,6 +40,8 @@ jobs:
           grep -Fx 'VERSION_NAME=2.0.3' signed/SOURCE-IDENTITY.txt
           grep -Fx 'VERSION_CODE=12' signed/SOURCE-IDENTITY.txt
           grep -Fx 'REAL_ANDROID_QA=PASS' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'SAMSUNG_S22_ULTRA_QA_48_OF_48=PASS' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'SAMSUNG_GIF_EXPORT_TEST=PASS_UNDER_60_SECONDS' signed/SOURCE-IDENTITY.txt
           grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' signed/SOURCE-IDENTITY.txt
           grep -Eq '^SOURCE_COMMIT=[0-9a-f]{40}$' signed/SOURCE-IDENTITY.txt
           echo 'Exact signed production candidate and genuine Android screenshots downloaded.'
