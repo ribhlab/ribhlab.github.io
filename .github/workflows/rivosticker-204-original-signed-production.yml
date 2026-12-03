@@ -1,0 +1,68 @@
+name: RivoSticker 2.0.4 (13) - signed Google Play mandatory updates
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-play-com.ribhlab.rivosticker
+  cancel-in-progress: false
+
+jobs:
+  production:
+    runs-on: ubuntu-24.04
+    environment: play-testing
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+
+      - name: Initialize official Google Play Publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt
+          python -m py_compile tools/play-publisher/rivosticker_204_code13_immediate_update.py
+
+      - name: Download exact QA-verified original upload key bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p signed
+          gh release download rivosticker-v2.0.4-code13-original-key-signed \
+            --repo univcours/ribhlab --dir signed
+          AAB=signed/RivoSticker-2.0.4-code13-ORIGINAL-KEY-SIGNED.aab
+          test -s "$AAB"
+          (cd signed && sha256sum --check SHA256SUMS.txt)
+          sed -i 's/\r$//' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'PACKAGE=com.ribhlab.rivosticker' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_NAME=2.0.4' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_CODE=13' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'REAL_ANDROID_QA=PASS' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'ANDROID_EMULATOR_QA=PASS' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'RELEASE_LINT_AND_TESTS=PASS' signed/SOURCE-IDENTITY.txt
+          grep -Fx 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' signed/SOURCE-IDENTITY.txt
+          grep -Eq '^SOURCE_COMMIT=[0-9a-f]{40}$' signed/SOURCE-IDENTITY.txt
+          unzip -tqq "$AAB"
+          unzip -Z1 "$AAB" | grep -Fx 'base/manifest/AndroidManifest.xml'
+          jarsigner -verify "$AAB" > "$RUNNER_TEMP/aab-verify.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/aab-verify.txt"
+          keytool -printcert -jarfile "$AAB" |
+            grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+
+      - name: Submit code13 to Google Play without cancelling code12 review
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -u tools/play-publisher/rivosticker_204_code13_immediate_update.py \
+            --aab signed/RivoSticker-2.0.4-code13-ORIGINAL-KEY-SIGNED.aab \
+            --confirm PUBLISH_RIVOSTICKER_204_CODE13_PRODUCTION
+          echo 'Code13 submitted, final public availability requires Google review.' >> "$GITHUB_STEP_SUMMARY"
