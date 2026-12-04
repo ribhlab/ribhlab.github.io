@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/rivotalk-018-online-offline-emulator-qa.yml'
       - 'tools/play-publisher/rivotalk18_online_offline_qa.py'
+      - 'tools/play-publisher/rivotalk18_run_qa.sh'
 permissions:
   contents: read
 jobs:
@@ -64,16 +65,7 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: true
-          script: |
-            set -eu
-            APK=/tmp/rivotalk18-signed/RivoTalk-0.1.0-alpha18-RivoScan-SIGNED.apk
-            OUT=/tmp/rivotalk18-qa-api${{ matrix.api }}
-            mkdir -p "$OUT"
-            python3 tools/play-publisher/rivotalk18_online_offline_qa.py --apk "$APK" --output "$OUT/network"
-            sed 's/versionCode=15/versionCode=18/' \
-              tools/play-publisher/rivotalk015_deep_qa.py > /tmp/rivotalk18-deep-qa.py
-            python3 /tmp/rivotalk18-deep-qa.py --apk "$APK" --output "$OUT/screens"
-            echo RIVOTALK_ALPHA18_REAL_EMULATOR_FULL_QA_PASS=TRUE
+          script: bash tools/play-publisher/rivotalk18_run_qa.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
