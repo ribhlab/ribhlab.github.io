@@ -65,7 +65,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             APK=/tmp/rivotalk18-signed/RivoTalk-0.1.0-alpha18-RivoScan-SIGNED.apk
             OUT=/tmp/rivotalk18-qa-api${{ matrix.api }}
             mkdir -p "$OUT"
