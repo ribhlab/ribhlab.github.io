@@ -156,8 +156,30 @@ if __name__ == "__main__":
     try:
         submit(args.aab)
     except Exception as ex:
-        # Never include Google API credentials, request bodies or bearer headers.
-        print("RIVOSTICKER_207_PUBLISH_ERROR=" +
-              type(ex).__name__ + ": " + str(ex)[:160].replace("\n", " "),
+        # Report ONLY Google Play API validation fields; never log credentials,
+        # request headers, bearer tokens, service-account JSON or request bodies.
+        from googleapiclient.errors import HttpError
+        if isinstance(ex, HttpError):
+            try:
+                response = json.loads(ex.content.decode("utf-8"))
+                details = response.get("error", {})
+                safe = {
+                    "httpCode": details.get("code"),
+                    "status": str(details.get("status", ""))[:100],
+                    "message": str(details.get("message", ""))[:900],
+                    "reasons": [
+                        {"reason": str(item.get("reason", ""))[:100],
+                         "message": str(item.get("message", ""))[:400]}
+                        for item in details.get("errors", [])[:8]
+                    ],
+                }
+                print("RIVOSTICKER_207_PLAY_VALIDATION_DETAIL=" +
+                      json.dumps(safe, ensure_ascii=False, sort_keys=True),
+                      file=sys.stderr, flush=True)
+            except Exception:
+                print("RIVOSTICKER_207_PLAY_HTTP_STATUS=" +
+                      str(getattr(ex.resp, "status", "unknown")),
+                      file=sys.stderr, flush=True)
+        print("RIVOSTICKER_207_PUBLISH_ERROR=" + type(ex).__name__,
               file=sys.stderr, flush=True)
         raise SystemExit(1)
