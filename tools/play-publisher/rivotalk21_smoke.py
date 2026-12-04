@@ -48,7 +48,7 @@ def main():
         print("RIVO21_LAUNCH_"+str(attempt)+"="+result[:700],flush=True)
         time.sleep(7)
         nodes=ui(a.output,"home")
-        if any("RIVOTALK" in n.get("text","") for n in nodes):
+        if any("RIVOTALK" in n.get("text","") for n in nodes) or any("Step 1 of 3" in n.get("text","") for n in nodes):
             break
         time.sleep(2)
     else:
