@@ -24,7 +24,7 @@ PRIOR_CODE = "13"
 CONFIRM = "PUBLISH_RIVOSTICKER_207_CODE16_PRODUCTION"
 
 RELEASE = {
-    "name": "RivoSticker 2.0.7 (16) — Live Studio & Professional Crop",
+    "name": "RivoSticker 2.0.7 - Live Studio",
     "status": "completed",
     "versionCodes": [CODE],
     "inAppUpdatePriority": 5,
