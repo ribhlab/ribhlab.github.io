@@ -41,14 +41,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/rivotalk-018
-          gh release download "$RELEASE_TAG" --repo univcours/ribhlab --dir /tmp/rivotalk-018
-          cd /tmp/rivotalk-018
+          mkdir -p /tmp/rivotalk-019
+          gh release download "$RELEASE_TAG" --repo univcours/ribhlab --dir /tmp/rivotalk-019
+          cd /tmp/rivotalk-019
           sha256sum -c SHA256SUMS.txt
           test -s "$SIGNED_AAB"
           test -s "$SIGNED_APK"
-          jarsigner -verify "$SIGNED_AAB" > /tmp/rivotalk-018-jarsigner.txt 2>&1
-          grep -F 'jar verified' /tmp/rivotalk-018-jarsigner.txt
+          jarsigner -verify "$SIGNED_AAB" > /tmp/rivotalk-019-jarsigner.txt 2>&1
+          grep -F 'jar verified' /tmp/rivotalk-019-jarsigner.txt
           keytool -printcert -jarfile "$SIGNED_AAB" | grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           test -x "$TOOLS/aapt" && test -x "$TOOLS/apksigner"
@@ -75,13 +75,13 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 2048 -no-metrics
           disable-animations: true
-          script: sed "s/versionCode=15/versionCode=19/" tools/play-publisher/rivotalk015_smoke.py > /tmp/rivotalk019_smoke.py && python /tmp/rivotalk019_smoke.py --apk "/tmp/rivotalk-018/RivoTalk-0.1.0-alpha19-RivoScan-SIGNED.apk" --output /tmp/rivotalk-018-smoke
+          script: sed "s/versionCode=15/versionCode=19/" tools/play-publisher/rivotalk015_smoke.py > /tmp/rivotalk019_smoke.py && python /tmp/rivotalk019_smoke.py --apk "/tmp/rivotalk-019/RivoTalk-0.1.0-alpha19-RivoScan-SIGNED.apk" --output /tmp/rivotalk-019-smoke
       - name: Preserve native UI R8 smoke-test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: RivoTalk-alpha19-R8-native-release-smoke
-          path: /tmp/rivotalk-018-smoke/
+          path: /tmp/rivotalk-019-smoke/
           retention-days: 20
           if-no-files-found: warn
       - name: Read current Google Play Production, all track codes and registered bundles
@@ -165,7 +165,7 @@ jobs:
           from googleapiclient.http import MediaFileUpload
           from publish import get_credentials,build_parser,validate,build_releases,get_target_track
           args=build_parser().parse_args([
-              '--aab','/tmp/rivotalk-018/RivoTalk-0.1.0-alpha19-RivoScan-SIGNED.aab',
+              '--aab','/tmp/rivotalk-019/RivoTalk-0.1.0-alpha19-RivoScan-SIGNED.aab',
               '--package','com.ribhlab.rivotalk','--track','production','--status','completed',
               '--name','RivoTalk 0.1.0-alpha19',
               '--notes','Simpler in-app nearby Bluetooth discovery and secure Android pairing between phones; Create group can make the host discoverable for three minutes, Join scans and pairs without opening system settings. Microphone routing prefers connected headsets, otherwise uses the manufacturer's microphone processing with gentle capped speech gain. Keeps offline audio, Play updates, AdMob and Help.',
