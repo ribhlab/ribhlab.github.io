@@ -101,6 +101,14 @@ def main():
     adb("install", "-r", str(args.apk), timeout=190)
     version = adb("shell", "dumpsys", "package", PKG)
     assert re.search(r"\bversionCode=18\b", version), "Signed version 18 not installed"
+    for permission in (
+        "android.permission.RECORD_AUDIO",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.NEARBY_WIFI_DEVICES",
+    ):
+        adb("shell", "pm", "grant", PKG, permission, check=False)
     adb("logcat", "-c")
     results = {"installed_version": 18, "real_play_update_offer": "NOT_TESTABLE_WITHOUT_PLAY_ELIGIBLE_NEWER_VERSION"}
     try:
