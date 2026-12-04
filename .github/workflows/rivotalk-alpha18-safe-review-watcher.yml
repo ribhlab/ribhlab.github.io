@@ -1,5 +1,8 @@
 name: RivoTalk alpha18 — safe Play review watcher and publisher retry
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivotalk-alpha18-safe-review-watcher.yml']
   workflow_dispatch:
   schedule:
     - cron: '17 */2 * * *'
@@ -69,3 +72,5 @@ jobs:
           set -euo pipefail
           gh workflow run rivotalk-018-verified-production.yml --ref main --repo "$GITHUB_REPOSITORY"
           echo "RIVOTALK_ALPHA18_PUBLISHER_DISPATCHED_AFTER_REVIEW_CLEARED=TRUE"
+
+# Explicit recheck of Play review state on user request. Safe: no edit or upload in this workflow.
