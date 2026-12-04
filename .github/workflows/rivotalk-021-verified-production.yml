@@ -2,7 +2,9 @@ name: RivoTalk alpha21 — multilingual first-use guide and practical Help Produ
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/rivotalk-021-verified-production.yml']
+    paths:
+      - '.github/workflows/rivotalk-021-verified-production.yml'
+      - 'tools/play-publisher/rivotalk21_smoke.py'
   workflow_dispatch:
 permissions:
   contents: read
