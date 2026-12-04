@@ -1,0 +1,71 @@
+name: RivoTalk alpha18 — safe Play review watcher and publisher retry
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */2 * * *'
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: rivotalk-alpha18-safe-review-watcher
+  cancel-in-progress: false
+jobs:
+  check-and-dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: play-production
+    env:
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      PYTHONPATH: tools/play-publisher
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install read-only Google Play audit dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          python -m pip install -q -r tools/play-publisher/requirements.txt
+          python -m py_compile tools/play-publisher/audit_releases.py
+      - name: Read-only review check; never cancel an existing review
+        id: audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          from audit_releases import audit
+          data=audit("com.ribhlab.rivotalk",tracks=("production",))
+          status=data["tracks"]["production"]
+          if status.get("result")!="OK":
+              raise RuntimeError("Google Play read-only review audit unavailable: no publish dispatch")
+          releases=status.get("releases",[])
+          active=lambda rel: [str(v) for v in rel.get("versionCodes",[])]
+          state=lambda rel: rel.get("lifecycle")
+          if any(int(v)>18 for rel in releases for v in active(rel)):
+              print("RIVOTALK_ALPHA18_WATCHER_NEWER_RELEASE_EXISTS")
+              exit(0)
+          if any("18" in active(rel) for rel in releases):
+              print("RIVOTALK_ALPHA18_WATCHER_ALREADY_SUBMITTED_NO_RETRY")
+              exit(0)
+          if any(state(rel)=="RELEASE_LIFECYCLE_STATE_IN_REVIEW" for rel in releases):
+              print("RIVOTALK_ALPHA18_WATCHER_PREVIOUS_REVIEW_STILL_ACTIVE_NO_RETRY")
+              exit(0)
+          if not any("17" in active(rel) and state(rel)=="RELEASE_LIFECYCLE_STATE_PUBLISHED"
+                     for rel in releases):
+              print("RIVOTALK_ALPHA18_WATCHER_WAITING_FOR_ALPHA17_PUBLISHED")
+              exit(0)
+          print("RIVOTALK_ALPHA18_WATCHER_SAFE_TO_DISPATCH")
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("dispatch=true\n")
+          PY
+      - name: Start existing original-key and full emulator-QA guarded publisher
+        if: steps.audit.outputs.dispatch == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run rivotalk-018-verified-production.yml --ref main --repo "$GITHUB_REPOSITORY"
+          echo "RIVOTALK_ALPHA18_PUBLISHER_DISPATCHED_AFTER_REVIEW_CLEARED=TRUE"
