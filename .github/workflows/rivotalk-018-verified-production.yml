@@ -67,11 +67,11 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          target: google_apis
+          target: google_atd
           arch: x86_64
           profile: pixel_4
-          ram-size: 3072M
-          disk-size: 2048M
+          ram-size: 4096M
+          disk-size: 3072M
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 2048 -no-metrics
           disable-animations: true
@@ -240,3 +240,4 @@ jobs:
           PY
 
 # Signed optimized alpha18 rebuilt with the confirmed WorkDatabase R8 keep rule.
+# Use stable Google ATD emulator to avoid Pixel Launcher ANR masking app UI.
