@@ -76,7 +76,7 @@ def main():
             chosen=[n for n in elements if n.get("text","") == target]
             if not chosen:
                 raise AssertionError("Onboarding step control missing: "+target)
-            rect=[int(q) for q in re.findall(r"\\d+",chosen[0].get("bounds",""))]
+            rect=[int(q) for q in re.findall(r"\d+",chosen[0].get("bounds",""))]
             if len(rect)!=4:
                 raise AssertionError("Onboarding button is not touchable: "+target)
             adb("shell","input","tap",str((rect[0]+rect[2])//2),
