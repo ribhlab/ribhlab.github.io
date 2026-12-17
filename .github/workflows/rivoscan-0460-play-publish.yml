@@ -1,0 +1,98 @@
+name: RivoScan 0.46.0 (215) - Publish Signed AAB, 36 Graphics & 7-Locale ASO to Google Play
+on:
+  push:
+    branches: [publish/rivoscan-0460-play-api]
+    paths:
+      - '.github/workflows/rivoscan-0460-play-publish.yml'
+      - 'scripts/rivoscan_0460_full_publish.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-play-com.ribhlab.rivoscan-0460
+  cancel-in-progress: false
+jobs:
+  publish-production:
+    runs-on: ubuntu-latest
+    environment: play-production
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download verified signed AAB & 36 graphics ZIP from univcours/ribhlab
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/rivo-chunks && mkdir -p /tmp/rivo-chunks
+          aab=/tmp/RivoScan-0.46.0-ALL-SUPPORTED-ANDROID-PLAY.aab
+          zipf=/tmp/RivoScan-0.46.0-Play-Store-Graphics.zip
+          gh release download rivoscan-0.46.0-flagship-pro \
+            --repo univcours/ribhlab \
+            --pattern 'aab.part*' \
+            --pattern 'gfx.part*' \
+            --dir /tmp/rivo-chunks --clobber
+          LC_ALL=C cat /tmp/rivo-chunks/aab.part* > "$aab"
+          LC_ALL=C cat /tmp/rivo-chunks/gfx.part* > "$zipf"
+          echo "21185a9735431ff41d9c1f1c0894517c8f58b34e94f6088c8f0a1e990189f7df  $aab" | sha256sum -c -
+          echo "9ab39b5c4212a9ae0e8c9e9058321a657c2c2eb32a195fb3d3c23763bde82662  $zipf" | sha256sum -c -
+          test "$(stat -c %s "$aab")" = "82956848"
+          jarsigner -verify "$aab" | grep -F 'jar verified'
+          keytool -printcert -jarfile "$aab" | grep -Fi 'E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+          rm -rf /tmp/rivoscan-0460-assets && unzip -q "$zipf" -d /tmp/rivoscan-0460-assets
+          ls -la /tmp/rivoscan-0460-assets
+      - name: Publish AAB (215), 36 verified graphics & 7-locale ASO to Google Play Production
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          RIVO_VERIFIED_SHA256: '21185a9735431ff41d9c1f1c0894517c8f58b34e94f6088c8f0a1e990189f7df'
+          RIVO_VERIFIED_SIZE: '82956848'
+        run: |
+          set -euo pipefail
+          python -m pip install -q google-api-python-client google-auth google-auth-httplib2 pillow
+          python -c 'import socket, sys, runpy; socket.setdefaulttimeout(900); sys.argv[0] = "scripts/rivoscan_0460_full_publish.py"; runpy.run_path("scripts/rivoscan_0460_full_publish.py", run_name="__main__")' \
+            --aab /tmp/RivoScan-0.46.0-ALL-SUPPORTED-ANDROID-PLAY.aab \
+            --assets-dir /tmp/rivoscan-0460-assets \
+            --confirm PUBLISH_RIVOSCAN_0460_PRODUCTION_FULL
+      - name: Post-commit read-only verification on Google Play API
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64, json, os
+          from google.oauth2 import service_account
+          from googleapiclient.discovery import build
+
+          raw = os.environ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"].strip()
+          info = json.loads(raw) if raw.startswith("{") else json.loads(base64.b64decode(raw).decode("utf-8"))
+          creds = service_account.Credentials.from_service_account_info(
+              info, scopes=["https://www.googleapis.com/auth/androidpublisher"]
+          )
+          edits = build("androidpublisher", "v3", credentials=creds, cache_discovery=False).edits()
+          pkg = "com.ribhlab.rivoscan"
+          eid = edits.insert(packageName=pkg, body={}).execute()["id"]
+          try:
+              tracks = edits.tracks().list(packageName=pkg, editId=eid).execute().get("tracks", [])
+              prod = next((t for t in tracks if t.get("track") == "production"), {})
+              listings = edits.listings().list(packageName=pkg, editId=eid).execute().get("listings", [])
+              img_counts = {}
+              for loc in ("en-US", "ar", "fr-FR"):
+                  img_counts[loc] = {}
+                  for kind in ("icon", "featureGraphic", "phoneScreenshots", "sevenInchScreenshots", "tenInchScreenshots"):
+                      items = edits.images().list(packageName=pkg, editId=eid, language=loc, imageType=kind).execute().get("images", [])
+                      if items:
+                          img_counts[loc][kind] = len(items)
+              print("POST_COMMIT_VERIFICATION=" + json.dumps({
+                  "productionReleases": prod.get("releases", []),
+                  "listingLocales": [l.get("language") for l in listings],
+                  "imageCounts": img_counts,
+              }, ensure_ascii=False))
+          finally:
+              edits.delete(packageName=pkg, editId=eid).execute()
+          PY
