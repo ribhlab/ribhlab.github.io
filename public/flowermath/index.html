@@ -27,15 +27,15 @@
   .btn.play { background:var(--pink); color:#fff; box-shadow:0 6px 18px rgba(184,51,106,.35); }
   .btn.ghost { border:2px solid var(--pink); color:var(--pink); background:#fff; }
   .small { font-size:13px; opacity:.75; margin-top:12px; }
-  .phone { width:100%; max-width:330px; justify-self:center; border-radius:28px; box-shadow:0 18px 50px rgba(122,31,74,.28); }
+  .phone { width:100%; height:auto; max-width:330px; justify-self:center; border-radius:28px; box-shadow:0 18px 50px rgba(122,31,74,.28); }
   section { max-width:1080px; margin:0 auto; padding:28px 24px; }
   h2 { color:var(--deep); font-size:28px; margin:0 0 16px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px; }
   .card { background:#fff; border-radius:18px; padding:18px 20px; box-shadow:0 6px 18px rgba(122,31,74,.08); }
   .card b { color:var(--pink); }
   .shots { display:flex; gap:14px; overflow-x:auto; padding-bottom:10px; scroll-snap-type:x mandatory; }
-  .shots img { height:420px; border-radius:20px; scroll-snap-align:start; box-shadow:0 8px 22px rgba(122,31,74,.18); }
-  .feature { width:100%; border-radius:22px; box-shadow:0 10px 30px rgba(122,31,74,.2); }
+  .shots img { height:420px; width:auto; border-radius:20px; scroll-snap-align:start; box-shadow:0 8px 22px rgba(122,31,74,.18); }
+  .feature { width:100%; height:auto; border-radius:22px; box-shadow:0 10px 30px rgba(122,31,74,.2); }
   footer { text-align:center; padding:30px 20px 40px; font-size:14px; }
   footer a { color:var(--deep); margin:0 10px; }
   [dir=rtl] .langs button { margin-left:0; margin-right:6px; }
@@ -46,13 +46,14 @@
 <header>
   <a class="brand" href="./">Mor Inc</a>
   <div class="langs">
-    <button data-l="en" class="on">English</button><button data-l="ar">العربية</button><button data-l="fr">Français</button>
+    <button data-l="en" lang="en" class="on">English</button><button data-l="ar" lang="ar">العربية</button><button data-l="fr" lang="fr">Français</button>
   </div>
 </header>
+<main id="main">
 
 <div class="hero">
   <div>
-    <img class="icon" src="icon.png" alt="Flower Math icon">
+    <img class="icon" src="icon.png" alt="Flower Math icon" width="256" height="256">
     <h1>Flower Math</h1>
     <p class="tag" data-t="tag"></p>
     <div class="cta">
@@ -61,7 +62,7 @@
     </div>
     <p class="small" data-t="free"></p>
   </div>
-  <img class="phone" src="shot1.jpg" alt="Flower Math gameplay">
+  <img class="phone" src="shot1.jpg" alt="Flower Math gameplay" width="540" height="960">
 </div>
 
 <section>
@@ -76,7 +77,7 @@
 <section>
   <h2 data-t="seeT"></h2>
   <div class="shots">
-    <img src="shot2.jpg" alt=""><img src="shot3.jpg" alt=""><img src="shot4.jpg" alt=""><img src="shot5.jpg" alt=""><img src="shot6.jpg" alt="">
+    <img src="shot2.jpg" alt="Flower Math screenshot 2" width="540" height="960" loading="lazy"><img src="shot3.jpg" alt="Flower Math screenshot 3" width="540" height="960" loading="lazy"><img src="shot4.jpg" alt="Flower Math screenshot 4" width="540" height="960" loading="lazy"><img src="shot5.jpg" alt="Flower Math screenshot 5" width="540" height="960" loading="lazy"><img src="shot6.jpg" alt="Flower Math screenshot 6" width="540" height="960" loading="lazy">
   </div>
 </section>
 
@@ -90,8 +91,9 @@
   </div>
 </section>
 
-<section><img class="feature" src="feature.jpg" alt="Flower Math: Fill the blank, grow the garden"></section>
+<section><img class="feature" src="feature.jpg" alt="Flower Math: Fill the blank, grow the garden" width="1024" height="500" loading="lazy"></section>
 
+</main>
 <footer>
   <a href="privacy/" data-t="privacy"></a>
   <a href="https://play.google.com/store/apps/details?id=com.rivo.flowermath">Google Play</a>
