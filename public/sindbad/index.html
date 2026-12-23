@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#14194a">
+<title>Sindbad Legends: Arabian Run | أساطير سندباد</title>
+<meta name="description" content="Run, fly and ride with Sindbad through seven legendary cities. A free endless runner for Android, in six languages. لعبة أساطير سندباد للأندرويد.">
+<link rel="canonical" href="https://ribhlab.github.io/sindbad/">
+<link rel="icon" href="https://play-lh.googleusercontent.com/pcsb/AEecphYuX8K2gjovvpUBVxsGmqmxwKUeDN3R0wwqAb1kJGi5m2S4DyiEXVQHtrmf3N5eQGc8Quer0B9D7vglpIotI0OGIEWKAstI=w64-rw">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ribhlab.github.io/sindbad/">
+<meta property="og:title" content="Sindbad Legends: Arabian Run | أساطير سندباد">
+<meta property="og:description" content="Run, fly and ride through the legendary cities of the Thousand and One Nights.">
+<meta property="og:image" content="https://play-lh.googleusercontent.com/pcsb/AEecphYuX8K2gjovvpUBVxsGmqmxwKUeDN3R0wwqAb1kJGi5m2S4DyiEXVQHtrmf3N5eQGc8Quer0B9D7vglpIotI0OGIEWKAstI=w512">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@600;700&amp;display=swap">
+<style>
+:root{color-scheme:dark;--night:#14194a;--deep:#0d1035;--gold:#ffc72e;--teal:#3cc4bd;--text:#f4f0e6;--soft:#c5c7e2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:var(--text);font:18px/1.65 system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+html[lang=en] .v[lang=ar],html[lang=ar] .v[lang=en]{display:none}
+.w{width:min(1080px,100% - 40px);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0}
+header strong{font-size:16px}
+.lang{display:flex;gap:4px}
+.lang button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--soft);cursor:pointer}
+.lang button[aria-pressed=true]{background:#2a3074;color:#fff}
+h1,h2,h3{font-family:"El Messiri",Georgia,Tahoma,serif;font-weight:700;margin:0}
+h1{font-size:clamp(44px,7vw,80px);line-height:1.08;color:var(--gold)}
+h2{font-size:clamp(28px,4vw,38px);line-height:1.25;margin-bottom:20px}
+h3{font-size:22px;line-height:1.35;color:var(--gold)}
+p{margin:0;color:var(--soft)}
+.hero{display:grid;grid-template-columns:1.15fr 1fr;gap:56px;align-items:center;padding:28px 0 72px}
+.hero .icon{border-radius:22px;display:block;margin-bottom:24px}
+.hero p{font-size:21px;max-width:30em;margin:18px 0 28px}
+.hero .shot{width:100%;max-width:340px;height:auto;border-radius:24px;justify-self:center;background:var(--deep)}
+.go{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border-radius:12px;font-weight:700;text-decoration:none;background:var(--gold);color:#241a00}
+.btn.alt{background:none;color:var(--text);box-shadow:inset 0 0 0 2px #5a61ad}
+a:focus-visible,button:focus-visible,.strip:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.hero .meta{font-size:16px;margin:18px 0 0}
+.band{background:var(--deep);padding:64px 0}
+.strip{display:flex;gap:16px;overflow-x:auto;padding:4px 0 16px;scroll-snap-type:x proximity}
+.strip img{flex:none;width:236px;height:auto;aspect-ratio:9/16;border-radius:16px;scroll-snap-align:start;background:#222862}
+.sec{padding:72px 0}
+.rides{display:grid;grid-template-columns:repeat(2,1fr);gap:28px 56px}
+.route{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr)}
+.route li{position:relative;padding:30px 8px 0 0;font-weight:600;line-height:1.35}
+[dir=rtl] .route li{padding:30px 0 0 8px}
+.route li::before{content:"";position:absolute;top:8px;inset-inline:0;height:3px;background:#3b428f}
+.route li:last-child::before{display:none}
+.route li::after{content:"";position:absolute;top:0;inset-inline-start:0;width:18px;height:18px;border-radius:50%;background:var(--teal);border:4px solid var(--deep)}
+.route+p{margin-top:28px;max-width:42em}
+.more{display:grid;grid-template-columns:repeat(2,1fr);gap:28px 56px}
+.end{padding:0 0 72px}
+.end h2{margin-bottom:24px}
+footer{border-top:1px solid #333a80;padding:24px 0 40px;font-size:16px;color:var(--soft)}
+footer .w{display:flex;flex-wrap:wrap;gap:8px 24px}
+footer a{color:var(--text)}
+@media(max-width:760px){
+.hero{grid-template-columns:1fr;gap:36px;padding:12px 0 56px}
+.hero .shot{max-width:280px}
+.rides,.more{grid-template-columns:1fr}
+.route{grid-template-columns:1fr}
+.route li,[dir=rtl] .route li{padding:0 0 22px;padding-inline-start:36px}
+.route li::before{top:8px;bottom:-8px;height:auto;width:3px;inset-inline:8px auto}
+.route li::after{top:4px}
+.band{padding:48px 0}.sec{padding:56px 0}
+}
+</style>
+</head>
+<body>
+<header class="w"><strong>Mor Inc</strong><div class="lang"><button type="button" data-l="ar" lang="ar">العربية</button><button type="button" data-l="en" lang="en">English</button></div></header>
+<main id="main">
+<div class="v" lang="en" dir="ltr">
+<section class="hero w"><div>
+<img class="icon" src="https://play-lh.googleusercontent.com/pcsb/AEecphYuX8K2gjovvpUBVxsGmqmxwKUeDN3R0wwqAb1kJGi5m2S4DyiEXVQHtrmf3N5eQGc8Quer0B9D7vglpIotI0OGIEWKAstI=w240-rw" width="96" height="96" referrerpolicy="no-referrer" alt="Sindbad Legends icon">
+<h1>Sindbad Legends</h1>
+<p>Run, fly and ride through the legendary cities of the Thousand and One Nights.</p>
+<div class="go"><a class="btn" href="https://play.google.com/store/apps/details?id=com.rivo.sinbadrush&amp;hl=en">Get it on Google Play</a><a class="btn alt" href="https://www.youtube.com/watch?v=awWzyVRrWjo">Watch the trailer</a></div>
+<p class="meta">Free for Android. Contains ads, no in-app purchases.</p>
+</div><img class="shot" src="https://play-lh.googleusercontent.com/pcsb/AEecphatI830ZAeA7QFCd4BI05WdchtIC-KhwWH4JSQEZuGwFlRDkW4FNN-uTLIhIbip7gLPy-nOurT2X_d5e-wczHLdTp1u1TuS=w720-rw" width="720" height="1280" referrerpolicy="no-referrer" alt="Sindbad running through a street lined with market stalls and golden domes"></section>
+<section class="band"><div class="w"><h2>See the game</h2><div class="strip" tabindex="0" role="region" aria-label="Screenshots">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphZnbTg2nR_cs6g8FpRFN-rodebXXmVn4VM1iVK2BWUl_UmPJUdGDP11sis7oOl8fuGyvtRDFoUsWtN31KE-8H5Pu_8ZyHw=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="Sindbad Legends screenshot 1">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphbqutGrzdj6LnW8CFe5GTG1Zba1BsbVcqnRzvAAD3f5MHyuWRX0U-SvN_L4JEWAdoakMUB2Be2HiOGxhqbyvNz6nivS8VU=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="Sindbad Legends screenshot 2">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphYk1v2fXJq1NKNsgoeX6YqyFVBDDa9eojECqCAU6vhRWK3sSirwCPG9yaMy-EcIspRq2bSXm699lOQthvM5EX4gzQ_6pG9p=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="Sindbad Legends screenshot 3">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphbJqRM_tQ8fivcb1Kc5-vOCwUOmy6OJL1hycAfL8uJfneHzDIYfuew2x1BrYHq8UB8uge0Bv2ECDCitavxL3QkZZVRHYrSl=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="Sindbad Legends screenshot 4">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphaRVR4yU6ARw-Gmws1zVY1skx-Um-CQ_TfDVgmD6FZXBTB_Zm4H-U9pevg8FudKqDv2iH1E0AWNqkbGtQzMHyOphL3LWX1-=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="Sindbad Legends screenshot 5">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphZ4-w3-rbNZ0-lWIRsrJvaEv54--DlYtmWUs7EEXtlgqyhTKcFMBXJNKGCegYvxKvVQUjnWNZqwGKLpWiGO9YACWRE6kCk=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="Sindbad Legends screenshot 6">
+</div></div></section>
+<section class="sec w"><h2>Four ways to leave the guards behind</h2><div class="rides">
+<div><h3>Magic carpet</h3><p>Fly over the bazaar and collect dinars. Your first run comes with two free carpet cards.</p></div>
+<div><h3>Camel</h3><p>Race through the busy souks.</p></div>
+<div><h3>Phoenix</h3><p>Cross the rooftops on wings of fire.</p></div>
+<div><h3>Genie</h3><p>Call him with a ride card whenever you need him.</p></div>
+</div></section>
+<section class="band"><div class="w"><h2>Seven cities, each harder than the last</h2><ol class="route"><li>Baghdad</li><li>Damascus</li><li>Cairo</li><li>Fez</li><li>City of Brass</li><li>Marrakech</li><li>Pyramids of Giza</li></ol><p>Every city has its own streets, people, dress and dangers. Dodge the caliph's guards, leap over carts and jars, and slide under lantern strings.</p></div></section>
+<section class="sec w"><h2>Reasons to come back</h2><div class="more">
+<div><h3>Daily challenge</h3><p>Three missions and a chest every day. Day seven brings a rare relic.</p></div>
+<div><h3>The bazaar</h3><p>Spend jewels on heroes, outfits, blades, flying carpets and companions.</p></div>
+<div><h3>Holy months</h3><p>Ramadan lanterns and Eid gifts appear in season.</p></div>
+<div><h3>Six languages</h3><p>English, Arabic, French, Spanish, Italian and Turkish.</p></div>
+</div></section>
+<section class="end w"><h2>How far can Sindbad go?</h2><a class="btn" href="https://play.google.com/store/apps/details?id=com.rivo.sinbadrush&amp;hl=en">Get it on Google Play</a></section>
+</div>
+<div class="v" lang="ar" dir="rtl">
+<section class="hero w"><div>
+<img class="icon" src="https://play-lh.googleusercontent.com/pcsb/AEecphYuX8K2gjovvpUBVxsGmqmxwKUeDN3R0wwqAb1kJGi5m2S4DyiEXVQHtrmf3N5eQGc8Quer0B9D7vglpIotI0OGIEWKAstI=w240-rw" width="96" height="96" referrerpolicy="no-referrer" alt="أيقونة أساطير سندباد">
+<h1>أساطير سندباد</h1>
+<p>اجرِ مع سندباد في مدن ألف ليلة وليلة، واركب الجمل والعنقاء والبساط السحري.</p>
+<div class="go"><a class="btn" href="https://play.google.com/store/apps/details?id=com.rivo.sinbadrush&amp;hl=ar">حمّل اللعبة من Google Play</a><a class="btn alt" href="https://www.youtube.com/watch?v=aH0aseFc6HE">شاهد الإعلان</a></div>
+<p class="meta">مجانية على أندرويد. تتضمن إعلانات، وبدون مشتريات داخل اللعبة.</p>
+</div><img class="shot" src="https://play-lh.googleusercontent.com/pcsb/AEecpha2DSDlru7HpfHlgDplsC4TsYOMvVEWDimS8Ve-FIadjVsOTr2BXYwK7m4hlxBmTPOxiJv0qHCHIhu6JKPYH_xeS-5GrQ=w720-rw" width="720" height="1280" referrerpolicy="no-referrer" alt="سندباد يركب العنقاء فوق شارع السوق"></section>
+<section class="band"><div class="w"><h2>صور من اللعبة</h2><div class="strip" tabindex="0" role="region" aria-label="صور من اللعبة">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphYEmHn9_fkQCzryqb8WFPJSiFOfOJkaenHVRNJHf9RTxxDoyliFRfFfT7LyznCjJygTjSgfz4Ml9Pu7O8tbiC9ZC8YHowh8=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="صورة من لعبة أساطير سندباد 1">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphZ3Ru91dm9en7cBXfF52SKcR1vhziQXOJtLPcOyq57bR2iaCpPa_Gx1mCRnO-yft8MXtiCisZ8bozEeGhnrUBGlO_rjMwM=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="صورة من لعبة أساطير سندباد 2">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphbepgv2T5y2idfehg2DWBoLROXq_yVy0O_dtrxFuwsNc2420D_uFtTkK1T4PKa-u0xo-HovRWOKzUPLiTFNe9b20MpGwZg=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="صورة من لعبة أساطير سندباد 3">
+<img src="https://play-lh.googleusercontent.com/pcsb/AEecphbdmMhZeY32-qyoi-n5q5C_c2LAjGUPBQ16lzXfAtzHZiD1UzcY5FEGkJ9w8t2bYmf6PAnDC3mbEUnmV6egKnq5aA1nkg=w480-rw" width="270" height="480" loading="lazy" referrerpolicy="no-referrer" alt="صورة من لعبة أساطير سندباد 4">
+</div></div></section>
+<section class="sec w"><h2>أربع مطايا للهروب من الحرّاس</h2><div class="rides">
+<div><h3>البساط السحري</h3><p>طِر فوق البازار واجمع الدنانير. في أول لعبة تحصل على بطاقتين مجانيتين للبساط.</p></div>
+<div><h3>الجمل</h3><p>سابق به وسط الأسواق المزدحمة.</p></div>
+<div><h3>العنقاء</h3><p>حلّق فوق السطوح على جناحيها.</p></div>
+<div><h3>الجنّي</h3><p>استدعِه ببطاقة الركوب متى احتجت إليه.</p></div>
+</div></section>
+<section class="band"><div class="w"><h2>سبع مدن، وكل مدينة أصعب من سابقتها</h2><ol class="route"><li>بغداد</li><li>دمشق</li><li>القاهرة</li><li>فاس</li><li>مدينة النحاس</li><li>مراكش</li><li>أهرامات الجيزة</li></ol><p>لكل مدينة شوارعها وناسها ولباسها وأخطارها. تفادَ حرّاس الخليفة، واقفز فوق العربات والجرار، وانزلق تحت حبال الفوانيس.</p></div></section>
+<section class="sec w"><h2>كل يوم شيء جديد</h2><div class="more">
+<div><h3>التحدي اليومي</h3><p>ثلاث مهمات وصندوق كل يوم، وفي اليوم السابع قطعة أثرية نادرة.</p></div>
+<div><h3>البازار</h3><p>أنفق جواهرك على الأبطال والأزياء والسيوف والبُسط الطائرة والرفاق.</p></div>
+<div><h3>رمضان والعيد</h3><p>فوانيس رمضان وهدايا العيد في موسمها.</p></div>
+<div><h3>ست لغات</h3><p>العربية والإنجليزية والفرنسية والإسبانية والإيطالية والتركية.</p></div>
+</div></section>
+<section class="end w"><h2>إلى أي مدى يستطيع سندباد أن يصل؟</h2><a class="btn" href="https://play.google.com/store/apps/details?id=com.rivo.sinbadrush&amp;hl=ar">حمّل اللعبة من Google Play</a></section>
+</div>
+</main>
+<footer><div class="w"><span>© 2026 Mor Inc</span><a href="/sindbad/privacy/">Privacy · الخصوصية</a></div></footer>
+<script>
+(function(){
+var d=document.documentElement,b=document.querySelectorAll('[data-l]');
+function set(l){d.lang=l;d.dir=l==='ar'?'rtl':'ltr';b.forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.l===l))})}
+var q=new URLSearchParams(location.search).get('lang'),n=(navigator.language||'').slice(0,2);
+set(q==='ar'||q==='en'?q:n==='ar'?'ar':'en');
+b.forEach(function(x){x.onclick=function(){set(x.dataset.l);history.replaceState(null,'','?lang='+x.dataset.l)}});
+})();
+</script>
+</body>
+</html>
