@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#06313c">
-<meta name="description" content="RivoScan Android document scanner privacy policy: local PDFs, camera, OCR, ads, optional AI and device-to-device transfer.">
+<meta name="description" content="RivoScan privacy policy: documents stay on your phone, optional access to all files, camera, text recognition and ads.">
 <link rel="canonical" href="https://ribhlab.github.io/rivoscan/privacy/">
 <title>RivoScan — Privacy Policy</title>
 <style>
@@ -21,30 +21,38 @@ footer{border-top:1px solid #cce4e3;margin-top:38px;padding-top:18px;font-size:1
 <main id="main">
 <header><div><div class="brand">RivoScan</div><div class="tag">Android document scanner and PDF toolkit</div></div><a href="/rivoscan/">Home</a></header>
 <h1>Privacy Policy</h1>
-<p class="date">Last updated: November 15, 2026</p>
-<p>This policy applies to the RivoScan Android app (<code>com.ribhlab.rivoscan</code>) developed by RibhLab. It describes document processing, optional network features, and the third-party technologies included in the current Android project. It does not describe the separate NovaGrid game or the RibhLab editorial website.</p>
-<h2>1. Camera, files and on-device tools</h2>
-<p>RivoScan can use your device camera to capture documents and photos. You select the files you want to scan, process or share. Core functions such as page ordering, PDF merging, cropping, conversion, annotations and signatures are designed to run on your device. The core PDF toolkit does not require a RivoScan account or automatically upload your documents to an RibhLab-operated document server.</p>
-<p>Temporary preview and export files may be written to app-specific local storage or cache. Files you explicitly save or export to another location remain subject to that location's storage and deletion settings.</p>
-<h2>2. Optical character recognition and language models</h2>
-<p>RivoScan uses OCR and document scanning technologies, including Tesseract and Google ML Kit features. OCR or translation language models and scanner components may be downloaded from Google or third-party infrastructure when first needed. These downloads may expose ordinary network information, such as IP address and device or application details, to the service provider. Core OCR and offline translation are designed to process the selected content locally after model components are available.</p>
-<h2>3. Optional cloud AI — user-initiated</h2>
-<p>RivoScan includes optional AI document question-answering and problem-solving features. These use a key provided by you for the supported AI provider. The app requests an explicit action and confirmation before sending selected text, an image or a question to that provider for processing. Only use this feature when you are authorized to disclose the selected content. The third-party provider processes any data you send under its own privacy and retention policies; review <a href="https://openai.com/policies/privacy-policy/">OpenAI's Privacy Policy</a> for the currently configured endpoint. Do not submit passwords, bank details, sensitive IDs or confidential records unless you understand the consequences of sharing them.</p>
-<p>The RivoScan project labels the user-entered AI key as session-only. Third-party AI services and the provider may log or retain transmitted content according to their terms. No AI processing is necessary for basic local PDF editing and scanning.</p>
-<h2>4. Advertising and consent</h2>
-<p>RivoScan integrates Google Mobile Ads (AdMob) and applicable consent controls. Developer and QA builds may use Google test ad inventory rather than revenue-generating ads. Production builds display banner advertising in a dedicated area and may show interstitial advertising at appropriate breaks between tasks. App Open and Rewarded advertising formats are not active in the RivoScan 0.45.35 release. Ads are not displayed over an active document scan or save operation, and no tool requires viewing a rewarded video. Advertising depends on build configuration, region, consent, and AdMob serving eligibility. Google and partners may process device and app identifiers (including advertising identifiers where available), IP-derived location, ad interactions, diagnostics and consent preferences for delivery, measurement, security and fraud prevention. See <a href="https://policies.google.com/technologies/ads">Google's advertising technologies</a> and <a href="https://policies.google.com/privacy">Google's Privacy Policy</a>.</p>
-<p>Where available and applicable, users can review advertising privacy choices in app settings. All scanning and editing features remain available independently of advertising consent. New camera scans are stored as PDF documents; choosing JPG during sharing creates temporary JPEG pages in app cache solely for the share action, without adding new permanent scanned JPG documents. Older user documents are preserved.</p>
-<h2>5. Optional direct device-to-device file transfer</h2>
-<p>RivoScan includes a WebRTC-based file transfer feature that requires you to exchange connection codes with the other participant. Google's public STUN service may be contacted to help the devices establish connectivity and can observe ordinary connection metadata such as public IP addresses. Transfer content is intended to be sent directly between the chosen devices; network configuration may prevent the feature from working.</p>
-<h2>6. Local preferences, retention and deletion</h2>
-<p>App preferences, UI language and some recent operation metadata may be stored locally. To delete app-local preferences and cached data, use Android Settings → Apps → RivoScan → Storage → Clear storage, or uninstall the app. Exported files elsewhere on your device are not necessarily deleted by uninstalling. Google, third-party model providers and AI providers control their own server-side retention and deletion practices.</p>
-<h2>7. Security and permissions</h2>
-<p>RivoScan requests access to the camera or selected files when you use the corresponding feature, subject to Android permission controls. Access is needed only for the relevant action. You can revoke permissions using Android Settings. You can view or change RivoScan's granted permissions at any time in your Android device settings.</p>
-<h2>8. Changes to this policy</h2>
-<p>This policy will be updated if the app changes its network processing, advertising setup, cloud services or data-handling practices. The date above reflects the most recent policy revision. Policy information does not replace the formal Google Play Data safety declaration, which must match the final distributed binary and all third-party SDK behavior.</p>
-<h2>9. Contact</h2>
-<p>For RivoScan privacy or support questions, please contact the RibhLab developer at <a href="mailto:rachid022note4@gmail.com">rachid022note4@gmail.com</a>.</p>
-<p class="notice">Important: Cloud AI and peer-to-peer transfers are optional. Selecting an external sharing or cloud action may disclose information to the recipient or provider you chose. Basic PDF tools remain available without uploading documents to a RibhLab-operated server.</p>
+<p class="date">Last updated: December 27, 2026</p>
+<p>This policy applies to the RivoScan Android app (<code>com.ribhlab.rivoscan</code>), version 1.1.0 and later, developed by RibhLab and published on Google Play by Mor Inc. Earlier versions are covered in section 9. It does not describe other RibhLab apps or the RibhLab editorial website.</p>
+<p class="notice">In short: your documents are handled on your phone. RivoScan has no account and no document server, and the developer never receives your files.</p>
+<h2>1. Your documents</h2>
+<p>Scanning, joining, splitting, numbering, signing, hiding information, converting, reading text and translating all run on your phone. The app does not upload your documents. New files are saved in the <code>Documents/RivoScan</code> folder of your phone, where you and other apps you trust can find them. Tools save a new copy, and the original file stays as it is. Temporary files are kept in the app's private cache.</p>
+<p>A document leaves your phone only when you share it yourself. The app or person you choose then receives it under their own rules.</p>
+<h2>2. Access to all files (optional)</h2>
+<p>RivoScan is also a place to organise documents. If you tick “Phone files”, Android asks whether RivoScan may access all files. With this permission the app:</p>
+<ul>
+<li>finds the PDF, Word, Excel, PowerPoint and text documents stored on your phone and shows them next to your scans;</li>
+<li>opens, renames, moves, copies, shares, prints or deletes one of them when you ask for it.</li>
+</ul>
+<p>The list of files, their names and their contents stay on your phone. They are not sent to RibhLab, to advertising services or to anyone else. The permission is not needed for scanning or for the PDF tools. Without it, everything else keeps working. You can take it back at any time in Android Settings → Apps → Special app access → All files access.</p>
+<h2>3. Camera</h2>
+<p>Documents and codes are captured with Google's scanner components in Google Play services, and some photos with your phone's camera app, only when you start a scan. The app keeps the pages you accept.</p>
+<h2>4. Text recognition and translation</h2>
+<p>Text is read on your phone with Google ML Kit and Tesseract. Translation is done on your phone with Google ML Kit. Language models and scanner components may be downloaded from Google when they are first needed. Google can then see ordinary network information such as the IP address and device details. ML Kit may also send Google diagnostic and usage information about its own performance. It does not send the content of your documents.</p>
+<h2>5. Advertising and consent</h2>
+<p>RivoScan is free and shows ads with Google Mobile Ads (AdMob): a full-screen ad at a break after a job is finished, and a video that you choose to watch to open an advanced tool after its free tries. There are no banner ads. Ads do not appear while you scan.</p>
+<p>Google and its partners may process device and app identifiers (including the advertising ID where available), IP-derived location, ad interactions, diagnostics and consent choices, for delivery, measurement, security and fraud prevention. Where the law asks for it, a consent form is shown, and you can change your choice in the app settings. See <a href="https://policies.google.com/technologies/ads">Google's advertising technologies</a> and <a href="https://policies.google.com/privacy">Google's Privacy Policy</a>.</p>
+<h2>6. App lock and passwords</h2>
+<p>The app lock uses your phone's own fingerprint, face or screen lock. RivoScan only learns whether the check succeeded. The password you give to a locked PDF is not stored by the app, so keep it safe: it cannot be recovered.</p>
+<h2>7. Settings, retention and deletion</h2>
+<p>Your settings and simple counters, such as how many free tries are left, are stored on your phone. Delete them in Android Settings → Apps → RivoScan → Storage → Clear storage, or by uninstalling the app. Your documents stay in <code>Documents/RivoScan</code> until you delete them, in the app or with any file manager.</p>
+<h2>8. Updates and reviews</h2>
+<p>The app uses Google Play services to offer updates and to ask for a review. Google handles this information under its own policy.</p>
+<h2>9. Versions before 1.1.0</h2>
+<p>Versions before 1.1.0 also contained banner ads, an optional AI feature that used a key given by the user and sent the selected content to that provider after confirmation, and an optional direct transfer between two devices that could contact Google's public STUN service. These features are not part of version 1.1.0. Updating the app removes them.</p>
+<h2>10. Changes to this policy</h2>
+<p>This page is updated when the app changes how it handles data. The date above shows the latest revision.</p>
+<h2>11. Contact</h2>
+<p>For privacy or support questions, write to <a href="mailto:rachid022note4@gmail.com">rachid022note4@gmail.com</a>.</p>
 <footer>© 2026 RibhLab · RivoScan Android privacy policy · <a href="/">RibhLab website</a></footer>
 </main>
 </body>
